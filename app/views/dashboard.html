@@ -1,0 +1,655 @@
+{{! extends '_layout.html' }}
+<h1>{{t('dashboard.title')}}</h1>
+
+<details class="card what-do-these-mean">
+  <summary><strong>{{t('dashboard.what_do_these_mean')}}</strong></summary>
+  <dl class="kpi-explain">
+    <div class="kex kex-income">
+      <dt>{{t('dashboard.kpi_income')}}</dt>
+      <dd>
+        {{! t('dashboard.help.income') }}
+        <p class="kex-format"><span class="kex-swatch pos">+</span> {{! t('reports.table.income') }} — {{! t('common.always') }} <code class="pos">{{fmtSigned(123450)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-expense">
+      <dt>{{t('dashboard.kpi_expenses')}}</dt>
+      <dd>
+        {{! t('dashboard.help.expense') }}
+        <p class="kex-format"><span class="kex-swatch neg">-</span> {{! t('common.always') }} <code class="neg">{{fmtSigned(-123450)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-net">
+      <dt>{{t('dashboard.kpi_net')}}</dt>
+      <dd>
+        {{! t('dashboard.help.net') }}
+        <p class="kex-format">{{! t('reports.table.net') }} — {{! t('common.color_does_the_job') }} <code class="pos">{{fmtStat(42820)}}</code> {{! t('common.or') }} <code class="neg">{{fmtStat(-24831)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-disposable">
+      <dt>{{t('dashboard.kpi_real_disposable')}}</dt>
+      <dd>
+        {{! t('dashboard.help.real_disposable') }}
+        <p class="kex-format">{{! t('reports.table.net') }} — {{! t('common.color_only') }} <code class="pos">{{fmtStat(38000)}}</code> {{! t('common.or') }} <code class="neg">{{fmtStat(-12000)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-liquid">
+      <dt>{{t('dashboard.kpi_liquid')}}</dt>
+      <dd>
+        {{! t('dashboard.help.liquid') }}
+        <p class="kex-format">{{! t('common.snapshot') }} <code class="pos">{{fmtStat(215000)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-deployed">
+      <dt>{{t('dashboard.kpi_deployed')}}</dt>
+      <dd>
+        {{! t('dashboard.help.deployed') }}
+        <p class="kex-format">{{! t('common.always_positive') }} <code class="pos">{{fmtStat(350000)}}</code></p>
+      </dd>
+    </div>
+    <div class="kex kex-wealth">
+      <dt>{{t('dashboard.kpi_wealth')}}</dt>
+      <dd>
+        {{! t('dashboard.help.wealth') }}
+        <p class="kex-format">{{! t('common.snapshot') }} <code class="pos">{{fmtStat(565000)}}</code> {{! t('common.or') }} <code class="neg">{{fmtStat(-42000)}}</code></p>
+      </dd>
+    </div>
+  </dl>
+</details>
+
+<div class="kpis">
+  <div class="kpi">
+    <div class="kpi-label">{{t('dashboard.kpi_income')}}</div>
+    <div class="kpi-value pos" data-full="{{fmtSigned(inCents)}}">{{fmtCompact(inCents)}}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{t('dashboard.kpi_expenses')}}</div>
+    <div class="kpi-value neg" data-full="-{{fmtEur(Math.abs(outCents))}}">{{fmtCompact(-outCents)}}</div>
+  </div>
+  <div class="kpi" title="{{t('dashboard.help.net')}}">
+    <div class="kpi-label">{{t('dashboard.kpi_net')}}</div>
+    <div class="kpi-value {{moneyClass(netCents)}}" data-full="{{fmtStat(netCents)}}">{{fmtCompact(netCents)}}</div>
+  </div>
+  <div class="kpi" title="{{t('dashboard.help.real_disposable')}}">
+    <div class="kpi-label">{{t('dashboard.kpi_real_disposable')}}</div>
+    <div class="kpi-value {{moneyClass(realDisposable.net_cents)}}" data-full="{{fmtStat(realDisposable.net_cents)}}">{{fmtCompact(realDisposable.net_cents)}}</div>
+  </div>
+  <div class="kpi" title="{{t('dashboard.help.liquid')}}">
+    <div class="kpi-label">{{t('dashboard.kpi_liquid')}}</div>
+    <div class="kpi-value {{moneyClass(wealth.liquid_cents)}}" data-full="{{fmtStat(wealth.liquid_cents)}}">{{fmtCompact(wealth.liquid_cents)}}</div>
+  </div>
+  <div class="kpi" title="{{t('dashboard.help.deployed')}}">
+    <div class="kpi-label">{{t('dashboard.kpi_deployed')}}</div>
+    <div class="kpi-value {{moneyClass(wealth.deployed_cents)}}" data-full="{{fmtStat(wealth.deployed_cents)}}">{{fmtCompact(wealth.deployed_cents)}}</div>
+  </div>
+  <div class="kpi" title="{{t('dashboard.help.wealth')}}">
+    <div class="kpi-label">{{t('dashboard.kpi_wealth')}}</div>
+    <div class="kpi-value {{moneyClass(wealth.total_cents)}}" data-full="{{fmtStat(wealth.total_cents)}}">{{fmtCompact(wealth.total_cents)}}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{t('dashboard.kpi_uncategorized')}}</div>
+    <div class="kpi-value {{uncatCount > 0 ? 'warn' : ''}}">
+      <a href="/transactions?uncat=1">{{uncatCount}}</a>
+    </div>
+  </div>
+</div>
+
+<!--
+  Date range quick tabs (Trading 212-style: 1W / 1M / 3M / 1Y / 5Y / MAX).
+  Sits between the KPIs and the charts: the same range slices both,
+  and the user shouldn't have to scroll back to the top of the page
+  to change the slice they're looking at. Each tab is a plain link
+  with `?preset=<key>` so it works without JS; a "Custom" link at
+  the end reveals the date inputs below for custom ranges. The
+  active tab is derived from `range.preset` — when the user has
+  typed custom dates, no tab is active and the date inputs show.
+-->
+<nav class="range-tabs" role="tablist" aria-label="{{t('daterange.tab_aria')}}">
+  {{! quickTabs.map(p => {
+     const isAll = p === 'all-time';
+     const key = isAll ? 'all_time' : p.replace(/-/g, '_');
+     return `<a class="range-tab${(!range.custom && range.preset === p) ? ' is-active' : ''}" href="?preset=${p}">${t('daterange.' + key)}</a>`;
+   }).join('') }}
+  <a class="range-tab range-tab-custom{{range.custom ? ' is-active' : ''}}" id="rangeCustomTab" href="#">{{t('daterange.custom')}}</a>
+</nav>
+
+<form method="get" action="/" class="card range-custom-form" id="rangeCustomForm"{{range.custom ? '' : ' hidden'}}>
+  <label>{{t('dashboard.filter_from')}}
+    <input type="date" name="from" value="{{range.from}}" />
+  </label>
+  <label>{{t('dashboard.filter_to')}}
+    <input type="date" name="to" value="{{range.to}}" />
+  </label>
+  <button class="btn" type="submit">{{t('common.apply')}}</button>
+  <span class="muted small">{{t('common.showing')}} <strong>{{range.label}}</strong> ({{range.from}} → {{range.to}})</span>
+</form>
+
+<!--
+  Chart rotator. Same behavior on every viewport:
+
+  Only ONE chart is visible at a time. The title above the
+  visible chart is a CLICKABLE button with a → arrow (the
+  discoverability cue); clicking it cycles to the next chart
+  and wraps around. Below the title is a row of 3 short text
+  labels ("Wealth", "Cash flow", "Categories") that act as a
+  position indicator AND a direct-jump control — the active
+  one is colored.
+
+  Hidden slides use `display: none` (not off-screen) so the
+  visible card is always the only one in the flow. There is
+  no swipe gesture — just the click-on-title + the labels.
+
+  The recent-transactions card lives outside the rotator as
+  its own full-width card below — the rotator is for the 3
+  charts only.
+-->
+<div class="chart-carousel" id="chartCarousel">
+  <div class="chart-carousel-head">
+    <button type="button" class="chart-carousel-title" id="chartCarouselTitle"
+            aria-label="{{t('dashboard.carousel_next_chart')}}">
+      <span class="chart-carousel-title-text">{{t('dashboard.wealth_chart_title')}}</span>
+      <span class="chart-carousel-title-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+  <div class="chart-carousel-viewport" id="chartCarouselViewport">
+    <section class="card chart-slide is-current" data-slide="0" data-title="{{t('dashboard.wealth_chart_title')}}">
+      <div class="chart-slide-aside card-head">
+        <span class="muted small chart-wealth-totals">
+          <span class="chart-wealth-totals-full">
+            {{t('dashboard.kpi_liquid')}}: <strong class="{{moneyClass(wealth.liquid_cents)}}">{{fmtStat(wealth.liquid_cents)}}</strong>
+            &nbsp;·&nbsp; {{t('dashboard.kpi_deployed')}}: <strong class="{{moneyClass(wealth.deployed_cents)}}">{{fmtStat(wealth.deployed_cents)}}</strong>
+            &nbsp;·&nbsp; {{t('dashboard.kpi_wealth')}}: <strong class="{{moneyClass(wealth.total_cents)}}">{{fmtStat(wealth.total_cents)}}</strong>
+          </span>
+          <span class="chart-wealth-totals-compact">
+            {{t('dashboard.kpi_wealth')}}: <strong class="{{moneyClass(wealth.total_cents)}}">{{fmtStat(wealth.total_cents)}}</strong>
+          </span>
+        </span>
+      </div>
+      <canvas id="chart-wealth" height="320" data-show-all="1"></canvas>
+    </section>
+    <section class="card chart-slide" data-slide="1" data-title="{{t('dashboard.income_vs_expenses')}}">
+      <div class="chart-slide-aside card-head">
+        <a class="muted small" href="/reports{{range.preset ? '?preset=' + range.preset : '?from=' + range.from + '&to=' + range.to}}">{{t('dashboard.full_report_link')}}</a>
+      </div>
+      <canvas id="chart-monthly" height="320"></canvas>
+    </section>
+    <section class="card chart-slide" data-slide="2" data-title="{{t('dashboard.top_categories_title')}}">
+      <div class="chart-slide-aside card-head">
+        <a class="muted small" href="/transactions?flow=out&date_from={{range.from}}&date_to={{range.to}}">{{t('dashboard.view_all_expenses')}}</a>
+      </div>
+      <canvas id="chart-cats" height="320"></canvas>
+    </section>
+  </div>
+  <div class="chart-carousel-labels" id="chartCarouselLabels" role="tablist" aria-label="{{t('dashboard.carousel_charts')}}">
+    <button type="button" class="chart-carousel-label is-active" data-idx="0">{{t('dashboard.rotator_label_wealth')}}</button>
+    <button type="button" class="chart-carousel-label" data-idx="1">{{t('dashboard.rotator_label_cashflow')}}</button>
+    <button type="button" class="chart-carousel-label" data-idx="2">{{t('dashboard.rotator_label_categories')}}</button>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{t('dashboard.recent_txns_title')}}</h2>
+    <a class="muted small" href="/transactions">{{t('dashboard.all_txns_link')}}</a>
+  </div>
+  <table class="t">
+    <thead>
+      <tr><th>{{t('transactions.table.date')}}</th><th>{{t('transactions.table.description')}}</th><th>{{t('transactions.table.category')}}</th><th class="num">{{t('transactions.table.amount')}}</th></tr>
+    </thead>
+    <tbody>
+      {{! recent.map(r => `
+      <tr>
+        <td class="muted small">${r.date}</td>
+        <td>${r.description}</td>
+        <td>${r.cat_name ? `<span class="cat-dot" style="background:${r.cat_color}"></span> ${r.cat_name}` : `<a class="warn" href="/transactions/${r.id}">${t('dashboard.uncategorized_link')}</a>`}</td>
+        <td class="num ${r.amount_cents >= 0 ? 'pos' : 'neg'}">${fmtSigned(r.amount_cents)}</td>
+      </tr>
+      `).join('') }}
+    </tbody>
+  </table>
+</section>
+
+<script>
+  // ============================================================
+  // Custom date toggle: clicking the "Custom" tab reveals the
+  // from/to inputs. The actual submission is handled in the load
+  // handler (softRefresh) so the page doesn't reload.
+  // ============================================================
+  (function () {
+    const tab = document.getElementById('rangeCustomTab');
+    const form = document.getElementById('rangeCustomForm');
+    if (tab && form) {
+      tab.addEventListener('click', function (e) {
+        e.preventDefault();
+        form.hidden = false;
+        tab.classList.add('is-active');
+        const fromInput = form.querySelector('input[name="from"]');
+        if (fromInput) fromInput.focus();
+      });
+    }
+  })();
+
+  // ============================================================
+  // Chart labels come from the i18n bundle so they match the page
+  // locale. Cached at script load to avoid the t() lookup cost on
+  // every hover/legend render.
+  // ============================================================
+  var L = {
+    liquid:     window.__i18n.t('dashboard.kpi_liquid'),
+    deployed:   window.__i18n.t('dashboard.kpi_deployed'),
+    income:     window.__i18n.t('dashboard.kpi_income'),
+    expense:    window.__i18n.t('dashboard.kpi_expenses'),
+    uncategorized: window.__i18n.t('dashboard.kpi_uncategorized'),
+    balance_eur: window.__i18n.t('dashboard.chart.balance_eur'),
+  };
+
+  // ============================================================
+  // Initial data, serialised server-side into the page. The soft
+  // refresh (below) fetches fresh copies of the same shape from
+  // /api/dashboard/data.
+  // ============================================================
+  const initialWealth  = {{! JSON.stringify(wealth) }};
+  const initialMonthly = {{! JSON.stringify(monthly) }};
+  const initialCats    = {{! JSON.stringify(topCats) }};
+  const initialRange   = {{! JSON.stringify(range) }};
+
+  window.addEventListener('load', () => {
+    if (!window.Chart) return;
+
+    // ========================================================
+    // Module-scope state. Charts are stored by index (0/1/2) so
+    // the soft refresh and the rotator can both reach them.
+    // ========================================================
+    const state = {
+      charts: [null, null, null],  // [wealth, monthly, cats]
+      range:  initialRange,
+      monthly: initialMonthly,
+      cats:   initialCats,
+      current: 0,  // active rotator slide (0/1/2)
+    };
+
+    // ========================================================
+    // Build the 3 charts. Each factory returns the Chart
+    // instance so we can keep a reference for soft updates.
+    // ========================================================
+
+    // WEALTH: balance over time (Liquid + Deployed). No cash-flow
+    // overlay — the bar chart covers that.
+    if (initialWealth.series && initialWealth.series.length > 0) {
+      state.charts[0] = new Chart(document.getElementById('chart-wealth'), {
+        type: 'line',
+        data: {
+          labels: initialWealth.series.map(s => s.label),
+          datasets: [
+            {
+              label: L.liquid,
+              data: initialWealth.series.map(s => s.liquid_eur),
+              borderColor: '#20c997',
+              backgroundColor: 'rgba(32, 201, 151, 0.35)',
+              fill: true, tension: 0.2, pointRadius: 3, pointHoverRadius: 5,
+            },
+            {
+              label: L.deployed,
+              data: initialWealth.series.map(s => s.deployed_eur),
+              borderColor: '#fd7e14',
+              backgroundColor: 'rgba(253, 126, 20, 0.35)',
+              fill: true, tension: 0.2, pointRadius: 3, pointHoverRadius: 5,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#adb5bd' } },
+            tooltip: { callbacks: { label: (item) => {
+              const v = item.parsed.y || 0;
+              const sign = v < 0 ? '-' : '';
+              return item.dataset.label + ': ' + sign + new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Math.abs(v));
+            } } },
+          },
+          scales: {
+            x: { ticks: { color: '#adb5bd' } },
+            y: {
+              position: 'left', stacked: false,
+              ticks: { color: '#adb5bd', callback: (v) => v + ' €' },
+              title: { display: true, text: L.balance_eur, color: '#adb5bd' },
+            },
+          },
+        },
+      });
+    }
+
+    // MONTHLY: income vs expenses bars. The onClick handler
+    // reads `state.monthly` and `state.range` (not the original
+    // closure-captured values) so it drills into the correct
+    // month after a soft refresh.
+    state.charts[1] = new Chart(document.getElementById('chart-monthly'), {
+      type: 'bar',
+      data: {
+        labels: state.monthly.map(m => m.label),
+        datasets: [
+          { label: L.income,  data: state.monthly.map(m => m.in_eur),  backgroundColor: '#37b24d' },
+          { label: L.expense, data: state.monthly.map(m => m.out_eur), backgroundColor: '#fa5252' },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        onClick: (ev, items) => {
+          if (!items.length) return;
+          const i = items[0].index;
+          const m = state.monthly[i];
+          const params = new URLSearchParams({ date_from: m.start, date_to: m.end.slice(0,10) });
+          const ds = items[0].datasetIndex;
+          if (ds === 0) params.set('flow', 'in');
+          if (ds === 1) params.set('flow', 'out');
+          window.location = '/transactions?' + params.toString();
+        },
+        plugins: {
+          legend: { labels: { color: '#adb5bd' } },
+          tooltip: { callbacks: { label: (item) => {
+            const v = item.parsed.y || 0;
+            const sign = item.dataset.label === L.income
+              ? (v >= 0 ? '+' : '-')
+              : (v > 0 ? '-' : '+');
+            return item.dataset.label + ': ' + sign + new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Math.abs(v));
+          } } },
+        },
+        scales: { x: { ticks: { color: '#adb5bd' } }, y: { ticks: { color: '#adb5bd' } } },
+      },
+    });
+
+    // CATEGORIES: doughnut of top expense categories. onClick
+    // reads `state.cats` and `state.range` for the same reason
+    // as the bar chart.
+    state.charts[2] = new Chart(document.getElementById('chart-cats'), {
+      type: 'doughnut',
+      data: {
+        labels: state.cats.map(c => c.name),
+        datasets: [{ data: state.cats.map(c => c.total_eur), backgroundColor: state.cats.map(c => c.color) }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        onClick: (ev, items) => {
+          if (!items.length) return;
+          const i = items[0].index;
+          const c = state.cats[i];
+          const params = new URLSearchParams({
+            cat: c.id, flow: 'out',
+            date_from: state.range.from, date_to: state.range.to,
+          });
+          window.location = '/transactions?' + params.toString();
+        },
+        plugins: { legend: { position: 'right', labels: { color: '#adb5bd' } } },
+      },
+    });
+
+    // ========================================================
+    // Chart rotator
+    // ========================================================
+    const viewport = document.getElementById('chartCarouselViewport');
+    const titleEl  = document.getElementById('chartCarouselTitle');
+    const labelsEl = document.getElementById('chartCarouselLabels');
+    const slides = viewport ? Array.from(viewport.querySelectorAll('.chart-slide')) : [];
+    const N = slides.length;
+    const labels = labelsEl ? Array.from(labelsEl.querySelectorAll('.chart-carousel-label')) : [];
+    const titleTextEl = titleEl ? titleEl.querySelector('.chart-carousel-title-text') : null;
+
+    function go(i) {
+      state.current = ((i % N) + N) % N;
+      const slide = slides[state.current];
+      slides.forEach((s, k) => s.classList.toggle('is-current', k === state.current));
+      if (titleTextEl) titleTextEl.textContent = slide.dataset.title || titleTextEl.textContent;
+      labels.forEach((d, k) => d.classList.toggle('is-active', k === state.current));
+      // Resize + update the chart that just became visible so it
+      // paints with the latest data. Chart.js doesn't always
+      // auto-resize canvases that went from display:none to
+      // visible.
+      const chart = state.charts[state.current];
+      if (chart) requestAnimationFrame(() => { chart.resize(); chart.update('none'); });
+    }
+    if (titleEl)  titleEl.addEventListener('click', () => go(state.current + 1));
+    labels.forEach((d) => d.addEventListener('click', () => go(parseInt(d.dataset.idx, 10))));
+
+    // ========================================================
+    // KPI value swap: on wide viewports the full form
+    // (e.g. "€25,672.06") fits in a tile; on mobile the compact
+    // form ("€25.7k") is needed because a half-width tile can't
+    // hold a 10+ char string. The full form is carried in
+    // `data-full` so we can swap without a re-fetch. The 800px
+    // breakpoint matches the .kpis grid breakpoint in app.css.
+    // ========================================================
+    const mq = window.matchMedia('(min-width: 801px)');
+    const tiles = document.querySelectorAll('.kpi-value[data-full]');
+    function applyKpiSwap() {
+      tiles.forEach((el) => {
+        if (el._compact == null) el._compact = el.textContent.trim();
+        el.textContent = mq.matches ? el.dataset.full : el._compact;
+      });
+    }
+    if (tiles.length) {
+      applyKpiSwap();
+      mq.addEventListener('change', applyKpiSwap);
+    }
+
+    // ========================================================
+    // Soft refresh: when the user clicks a date-range tab or
+    // submits the custom-range form, fetch the new data from
+    // /api/dashboard/data and update the page in place.
+    //
+    // What updates:
+    //  - All 3 chart datasets (only the visible chart re-renders
+    //    immediately; hidden ones get their data swapped and
+    //    update on demand when the user cycles to them via
+    //    go()'s chart.update('none'))
+    //  - KPI tiles (full form in data-full, compact in
+    //    _compact, color in the class list)
+    //  - The wealth card's header (Liquid/Deployed/Wealth totals)
+    //  - The cash-flow slide's data-title (it embeds the range
+    //    label) and the rotator's title text
+    //  - The "Full report" and "View all expenses" links (they
+    //    include the date range in their href)
+    //  - The active range-tab indicator
+    //  - The URL (history.pushState so back/forward works)
+    //
+    // What does NOT change: scroll position, current rotator
+    // slide, theme, locale. The user is still looking at the
+    // same chart, on the same part of the page, in the same
+    // theme.
+    // ========================================================
+    async function softRefresh(queryString) {
+      try {
+        const r = await fetch('/api/dashboard/data?' + queryString, {
+          headers: { 'Accept': 'application/json' },
+          credentials: 'same-origin',
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const data = await r.json();
+        applyData(data);
+        history.pushState({ soft: true }, '', '/?' + queryString);
+      } catch (err) {
+        // Network or server error — fall back to a full page
+        // navigation so the user isn't stuck on a stale view.
+        console.error('soft refresh failed, falling back to full nav', err);
+        window.location.search = queryString;
+      }
+    }
+
+    // popstate: the back/forward buttons replayed through
+    // history.pushState entries. We do a soft refresh so the
+    // page actually reflects the URL the user landed on.
+    window.addEventListener('popstate', () => {
+      const qs = window.location.search.replace(/^\?/, '');
+      if (qs) softRefresh(qs);
+      else window.location.reload();  // back to "no filter" → full reload
+    });
+
+    function applyData(data) {
+      // 1. Update chart data
+      if (state.charts[0] && data.wealth && data.wealth.series) {
+        const c = state.charts[0];
+        c.data.labels = data.wealth.series.map(s => s.label);
+        c.data.datasets[0].data = data.wealth.series.map(s => s.liquid_eur);
+        c.data.datasets[1].data = data.wealth.series.map(s => s.deployed_eur);
+      }
+      if (state.charts[1] && data.monthly) {
+        const c = state.charts[1];
+        c.data.labels = data.monthly.map(m => m.label);
+        c.data.datasets[0].data = data.monthly.map(m => m.in_eur);
+        c.data.datasets[1].data = data.monthly.map(m => m.out_eur);
+      }
+      if (state.charts[2] && data.topCats) {
+        const c = state.charts[2];
+        c.data.labels = data.topCats.map(cat => cat.name);
+        c.data.datasets[0].data = data.topCats.map(cat => cat.total_eur);
+        c.data.datasets[0].backgroundColor = data.topCats.map(cat => cat.color);
+      }
+      // Update state copies (used by the drill-down click handlers)
+      state.range = data.range;
+      state.monthly = data.monthly;
+      state.cats = data.topCats;
+      // Re-render only the visible chart; hidden ones update on
+      // demand when go() cycles to them.
+      const visible = state.charts[state.current];
+      if (visible) visible.update('none');
+
+      // 2. Update KPI tiles. The tile order in the DOM matches
+      // the order of the kpi key returned by the API:
+      //   income, expenses, net, realDisp, liquid, deployed, wealth, uncat
+      const kpiKeys = ['income', 'expenses', 'net', 'realDisp', 'liquid', 'deployed', 'wealth'];
+      const kpiTiles = Array.from(document.querySelectorAll('.kpis .kpi-value'));
+      kpiKeys.forEach((key, i) => {
+        const el = kpiTiles[i];
+        const k = data.kpi[key];
+        if (!el || !k) return;
+        el.dataset.full = k.full;
+        el._compact = k.compact;
+        // Reset the class to whatever the server returned
+        // (preserve any non-money class by reading the existing
+        // classes first, then writing back the union).
+        el.className = 'kpi-value ' + (k.klass || '');
+        el.textContent = mq.matches ? k.full : k.compact;
+      });
+      // Uncategorised count (last tile, has a different shape)
+      const uncatTile = document.querySelector('.kpis .kpi:last-child .kpi-value');
+      if (uncatTile && data.kpi.uncat != null) {
+        uncatTile.className = 'kpi-value' + (data.kpi.uncat > 0 ? ' warn' : '');
+        const a = uncatTile.querySelector('a');
+        if (a) a.textContent = data.kpi.uncat;
+      }
+
+      // 3. Update the wealth card's header (the 3 totals
+      // rendered inside the wealth slide's card-head).
+      if (data.wealthHeader) {
+        const wh = data.wealthHeader;
+        const totFull = wh.totalFull, liqFull = wh.liquidFull, depFull = wh.deployedFull;
+        const totCls = wh.totalClass, liqCls = wh.liquidClass, depCls = wh.deployedClass;
+        // The server-rendered DOM has three <strong> tags inside
+        // the wealth-full span. Find them by their data-kpi.
+        const full = document.querySelector('.chart-wealth-totals-full');
+        if (full) {
+          const strongs = full.querySelectorAll('strong');
+          // Order in the template: Liquid, Deployed, Wealth
+          if (strongs[0]) { strongs[0].className = liqCls; strongs[0].textContent = liqFull; }
+          if (strongs[1]) { strongs[1].className = depCls; strongs[1].textContent = depFull; }
+          if (strongs[2]) { strongs[2].className = totCls; strongs[2].textContent = totFull; }
+        }
+      }
+
+      // 4. Update the cash-flow slide's data-title (just the
+      // static i18n string — the range label is shown
+      // separately by the active range-tab, no need to repeat
+      // it in the chart title) and the rotator's displayed
+      // title text (only if the cash-flow slide is the
+      // currently visible one).
+      const monthlyTitle = window.__i18n.t('dashboard.income_vs_expenses');
+      const monthlySlide = document.querySelector('.chart-slide[data-slide="1"]');
+      if (monthlySlide) {
+        monthlySlide.dataset.title = monthlyTitle;
+        // Also update the per-card h2 inside the slide (only
+        // visible on PC, but we keep it in sync regardless).
+        const h2 = monthlySlide.querySelector('.chart-slide-title');
+        if (h2) h2.textContent = monthlyTitle;
+      }
+      // If the cash-flow slide is the active one, update the
+      // rotator's title text too.
+      if (state.current === 1 && titleTextEl) {
+        titleTextEl.textContent = monthlyTitle;
+      }
+
+      // 5. Update the "view all" links (they include the date
+      // range in their href). We rebuild the href from the new
+      // range so the user lands on the right page when they
+      // click through.
+      const presetQs = data.range.preset ? '?preset=' + data.range.preset
+                                        : '?from=' + data.range.from + '&to=' + data.range.to;
+      const fullReportLink = document.querySelector('.chart-slide[data-slide="1"] .chart-slide-aside a');
+      if (fullReportLink) fullReportLink.setAttribute('href', '/reports' + presetQs);
+      const catsLink = document.querySelector('.chart-slide[data-slide="2"] .chart-slide-aside a');
+      if (catsLink) {
+        const params = new URLSearchParams({
+          flow: 'out', date_from: data.range.from, date_to: data.range.to,
+        });
+        catsLink.setAttribute('href', '/transactions?' + params.toString());
+      }
+
+      // 6. Update the active range-tab indicator. The active
+      // preset is whichever tab's href matches `?preset=<p>`,
+      // OR the Custom tab if range.custom is true.
+      const tabs = document.querySelectorAll('.range-tab');
+      tabs.forEach((t) => t.classList.remove('is-active'));
+      if (data.range.custom) {
+        const customTab = document.getElementById('rangeCustomTab');
+        if (customTab) customTab.classList.add('is-active');
+        // Make sure the form is visible so the user can see
+        // the dates that produced this view.
+        const form = document.getElementById('rangeCustomForm');
+        if (form) form.hidden = false;
+      } else if (data.range.preset) {
+        // Find the tab whose href is `?preset=<p>`.
+        for (const t of tabs) {
+          const h = t.getAttribute('href') || '';
+          if (h === '?preset=' + data.range.preset) {
+            t.classList.add('is-active');
+            break;
+          }
+        }
+      }
+    }
+
+    // ========================================================
+    // Wire up the date-range controls to the soft refresh.
+    // ========================================================
+
+    // Each .range-tab (preset) is an <a href="?preset=...">. We
+    // intercept the click, do a soft refresh, and prevent the
+    // default navigation. The Custom tab keeps its own behavior
+    // (reveal the form) since clicking it doesn't actually
+    // change the range — only the form submission does.
+    document.querySelectorAll('.range-tab:not(.range-tab-custom)').forEach((tab) => {
+      tab.addEventListener('click', (e) => {
+        e.preventDefault();
+        const href = tab.getAttribute('href') || '';
+        const qs = href.replace(/^\?/, '');
+        if (qs) softRefresh(qs);
+      });
+    });
+
+    // The custom range form. Default submit would be a full
+    // page navigation; we capture it and do a soft refresh.
+    const customForm = document.getElementById('rangeCustomForm');
+    if (customForm) {
+      customForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(customForm);
+        // Strip empty fields so the URL stays clean.
+        const params = new URLSearchParams();
+        for (const [k, v] of fd.entries()) {
+          if (v) params.set(k, v);
+        }
+        softRefresh(params.toString());
+      });
+    }
+  });
+</script>

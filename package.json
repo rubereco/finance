@@ -1,0 +1,27 @@
+{
+  "name": "aimless-finance",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Phase 1: cash flow tracking + categorization. Modular foundation for future investment tracking.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node app/server.js",
+    "migrate": "node scripts/migrate.js",
+    "seed": "node scripts/seed.js",
+    "create-user": "node scripts/create-user.js",
+    "passwd": "node scripts/passwd.js",
+    "import": "node scripts/import.js",
+    "test": "node scripts/test.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/formbody": "^8.0.2",
+    "@fastify/multipart": "^9.4.0",
+    "bcrypt": "^5.1.1",
+    "better-sqlite3": "^12.10.0",
+    "fastify": "^5.2.1"
+  }
+}

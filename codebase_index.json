@@ -1,0 +1,479 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-07-15T18:22:58Z",
+  "files": {
+    "lib/money.js": {
+      "description": "Money utilities: integer-cents storage, conversion, formatting. All money flows through this module — never call toFixed on a raw cents value elsewhere. v1.2.0 (2026-06-11): locale-blind string parse, IEEE-754-safe half-up rounding, NaN/Infinity guards in formatters.",
+      "exports": [
+        "toMinor(major, currency) — accepts string in EU or US format ('1,50' / '1.50' / '1.500,99' / '1,500.99') or number; rounds half-up at the 3rd decimal digit (IEEE-754 safe via string-based rounding); returns integer cents",
+        "toMajor(minor, currency) — cents → float major units (no rounding)",
+        "formatMoney(minor, currency, {signed}) — full form '€1,234.56' / '+€1,234.56'; NaN/Infinity → '€—' placeholder (null/undefined still → '€0.00' for legacy)",
+        "formatCompact(minor, currency) — k/M/B suffix for narrow UI; rolls over at 1M and 1B; NaN/Infinity → '€—'",
+        "parseImaginAmount(raw) — locale-blind (handles both EU and US); rejects leading + and € symbol; null for unparseable"
+      ],
+      "dependencies": []
+    },
+    "lib/daterange.js": {
+      "description": "Date range parsing and period generation for dashboards and reports. Preset-based with explicit from/to override. v1.2.0 (2026-06-11): all 4 granularity branches now honour maxPeriods cap (year was the last to be fixed).",
+      "exports": [
+        "parseRange(query, dataBounds, t) — returns {from, to, preset, label}; explicit dates win over preset",
+        "PRESET_OPTIONS — list of [preset, i18nKey] for dropdowns",
+        "PRESETS — internal preset map; entries are functions returning {from, to} or null for all-time",
+        "QUICK_TAB_PRESETS — short list ['1w','1m','last-3-months','1y','5y','all-time'] for Trading 212-style tab row",
+        "monthsBetween(from, to) — list of {key:'YYYY-MM', label, start, end} for a range",
+        "yearsBetween(from, to) — list of calendar years in the range",
+        "periodsBetween(from, to, granularity, maxPeriods) — 'day'|'week'|'month'|'year' bucket list; ALL branches now cap at maxPeriods"
+      ],
+      "dependencies": []
+    },
+    "lib/analytics.js": {
+      "description": "SQL helpers for dashboard/reports. All queries filter by user_id; throws if userId is missing. v1.1.0 (2026-06-11): all rounding goes through toMinor() — no Math.round(* 100) left. All functions return EUR major units (via toMajor) except totalsInRange and dataBounds which use cents.",
+      "exports": [
+        "dataBounds(db, userId) — {minDate, maxDate} across all user transactions",
+        "totalsInRange(db, userId, from, to) — {in_cents, out_cents, net_cents, count}",
+        "monthlyBreakdown(db, userId, from, to) — per-month income/expense flow",
+        "yearlyBreakdown(db, userId, from, to) — per-year income/expense flow",
+        "granularityBreakdown(db, userId, from, to, granularity) — dispatch by 'day'|'week'|'month'|'year'",
+        "normalizeGranularity(g) — coerce loose input to valid granularity",
+        "topExpenseCategories(db, userId, from, to, limit) — top N categories by spend",
+        "topMerchants(db, userId, from, to, limit) — most-frequent counterparties",
+        "cumulativeNet(db, userId, from, to) — running cumulative net (in - out) over time, one point per month",
+        "wealthSeries(db, userId, from=null, to=null) — month-end {liquid_eur, deployed_eur, total_eur, income_eur, expense_eur} for the wealth chart; respects [from, to] slicing",
+        "realDisposableInRange(db, userId, from, to) — net + Investments adjustments"
+      ],
+      "dependencies": [
+        "lib/daterange.js",
+        "lib/money.js:toMinor",
+        "lib/money.js:toMajor"
+      ]
+    },
+    "lib/i18n.js": {
+      "description": "i18n: locale resolution, t() factory, missing-key fallbacks. No CLDR plural-rules engine; templates do n === 1 ? '_one' : '_other' manually.",
+      "exports": [
+        "resolveLocale({user, cookies, headers}) — picks locale from user pref → cookie → Accept-Language",
+        "makeT(locale) — returns t(key, vars) bound to that locale; falls back to en, then to literal '[[t:KEY]]'",
+        "LOCALES — list of supported locales"
+      ],
+      "dependencies": []
+    },
+    "app/context.js": {
+      "description": "Builds the ctx object passed to every route on register. Exposes template helpers, auth guards, and i18n.",
+      "exports": [
+        "buildCtx(db) — main ctx with render, csrf, viewCtx, requireAuth, parseTxFilters, makeT, etc.",
+        "viewCtx(req, extras) — request-scoped ctx with t(), fmtEur, fmtSigned, fmtStat, fmtCompact, moneyClass, qs, and the user's effective locale",
+        "fmtEur(cents) — full '€1,234.56'",
+        "fmtSigned(cents) — '+€1,234.56' / '-€1,234.56' / '€0.00'",
+        "fmtStat(cents) — sign-correct full form (no '+' on positives)",
+        "fmtCompact(cents) — k/M suffix for narrow UI; alias of formatCompact(cents,'EUR')"
+      ],
+      "dependencies": [
+        "lib/i18n.js",
+        "lib/money.js"
+      ]
+    },
+    "app/render.js": {
+      "description": "Minimal Mustache-like template engine. {{var}} escapes, {{! code }} is raw JS. Missing t() keys return literal '[[t:KEY]]' for QA. Server-rendered only.",
+      "exports": [
+        "render(viewName, ctx) — returns a Promise<string> of HTML for app/views/<name>.html"
+      ],
+      "dependencies": []
+    },
+    "app/server.js": {
+      "description": "Fastify bootstrap. Loads routes, sets up sessions/CSRF/static, listens on PORT (default 127.0.0.1:4173).",
+      "exports": [
+        "(side-effect entrypoint)"
+      ],
+      "dependencies": [
+        "app/context.js",
+        "app/routes/*"
+      ]
+    },
+    "app/routes/dashboard.js": {
+      "description": "GET / — date-filter-aware cashflow + wealth charts, KPI tiles, top-categories, recent-txns peek. Always filters by req.user.id. Passes quickTabs (from QUICK_TAB_PRESETS) for the dashboard's tab row.",
+      "exports": [
+        "register(app, ctx) — mounts the dashboard route"
+      ],
+      "dependencies": [
+        "lib/analytics.js",
+        "lib/daterange.js",
+        "lib/i18n.js"
+      ]
+    },
+    "app/routes/transactions.js": {
+      "description": "Transactions CRUD + filter/sort. Multi-user scoped. Uncategorize bulk action lives elsewhere (rules).",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/i18n.js",
+        "lib/analytics.js"
+      ]
+    },
+    "app/routes/rules.js": {
+      "description": "Rule sets, individual rules, toggle, reapply, and the Uncategorize bulk action. The Uncategorize card lives here, paired with the reapply button.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/i18n.js",
+        "lib/categorize.js"
+      ]
+    },
+    "app/routes/auth.js": {
+      "description": "Login, logout, register, CSRF issuance. Session cookie = SESSION_COOKIE.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/auth.js",
+        "lib/i18n.js",
+        "lib/csrf.js"
+      ]
+    },
+    "app/routes/import_routes.js": {
+      "description": "CSV / card import. Per-user preview → confirm → insert pipeline. v1.1.0 (2026-06-11): amount → cents via toMinor() — no Math.round(* 100) left.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/parsers/*",
+        "lib/i18n.js",
+        "lib/money.js:toMinor"
+      ]
+    },
+    "app/routes/index.js": {
+      "description": "Misc admin/diag endpoints (settings, account info).",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": []
+    },
+    "app/routes/locale.js": {
+      "description": "POST /locale — set the user's preferred language and persist via cookie + DB.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/i18n.js"
+      ]
+    },
+    "app/routes/merchants.js": {
+      "description": "Merchant rename / merge view.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/merge_view.js"
+      ]
+    },
+    "app/routes/reports.js": {
+      "description": "Income/expense reports with period granularity selector.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/analytics.js",
+        "lib/daterange.js"
+      ]
+    },
+    "app/routes/rule_sets.js": {
+      "description": "Rule-set CRUD and the merge view between two rule sets.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": [
+        "lib/rule_sets.js"
+      ]
+    },
+    "app/routes/static.js": {
+      "description": "Serves /static/* from public/. Cache headers for hashed assets.",
+      "exports": [
+        "register(app, ctx)"
+      ],
+      "dependencies": []
+    },
+    "app/views/dashboard.html": {
+      "description": "Dashboard template. KPI tiles (k/M/B compact), Trading 212-style quick date tabs (1W/1M/1Y/5Y/MAX) replacing the dropdown, 3 chart cards in a scroll-snap carousel on mobile (stacked on desktop), recent-transactions peek below. Wealth chart drops Income/Expense dashed lines + yFlow axis on mobile to keep 2 lines readable on 360px-wide canvas.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "lib/daterange.js",
+        "lib/i18n.js",
+        "Chart.js v4"
+      ]
+    },
+    "app/views/_layout.html": {
+      "description": "HTML shell. Loads Chart.js, the i18n bundle, the lang-switcher form, the theme toggle, the main CSS.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "Chart.js v4 CDN"
+      ]
+    },
+    "app/views/_nav.html": {
+      "description": "Top nav: brand, page links, lang-switcher, theme toggle, user menu.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "lib/i18n.js"
+      ]
+    },
+    "app/views/rules.html": {
+      "description": "Rules page: list of rule sets, individual rules, reapply-active-set and Uncategorize bulk cards. The Uncategorize card moved here from the Transactions page.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "lib/i18n.js"
+      ]
+    },
+    "app/views/transactions.html": {
+      "description": "Transactions list with filters, sortable columns, category editing per row. No Uncategorize card (moved to rules.html).",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "lib/i18n.js"
+      ]
+    },
+    "app/views/reports.html": {
+      "description": "Income/expense reports with period selector and granularity.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": [
+        "lib/analytics.js",
+        "lib/daterange.js"
+      ]
+    },
+    "app/views/merchants.html": {
+      "description": "Merchant rename / merge view.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/rule_sets.html": {
+      "description": "Rule-set index and merge view.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/rule_set_merge.html": {
+      "description": "Two-column rule-set merge UI.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/transaction_edit.html": {
+      "description": "Single-transaction edit form (date, description, amount, category, notes).",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/ingestion.html": {
+      "description": "CSV / card import wizard — file upload, preview, confirm.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/login.html": {
+      "description": "Login form.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "app/views/register.html": {
+      "description": "Registration form.",
+      "exports": [
+        "(template)"
+      ],
+      "dependencies": []
+    },
+    "public/app.css": {
+      "description": "All UI styles. Mobile-first; breakpoint at 700px and 800px for grid swaps. KPI tiles 2-col ≤800px, 4-col above. Chart aspect-ratios defined per breakpoint. Range-tab row (1W/1M/...) and chart-carousel (rotate button + dots + scroll-snap) styles added in v1.2.0.",
+      "exports": [
+        "(stylesheet)"
+      ],
+      "dependencies": []
+    },
+    "public/preview.html": {
+      "description": "Static HTML preview of UI components for design QA.",
+      "exports": [
+        "(static)"
+      ],
+      "dependencies": []
+    },
+    "lib/auth.js": {
+      "description": "Password hashing (bcrypt), session lookup, session create/destroy.",
+      "exports": [
+        "hashPassword(plain) → bcrypt hash",
+        "verifyPassword(plain, hash) → boolean",
+        "createSession(db, userId) → sessionId",
+        "getSession(db, sessionId) → {user} | null",
+        "destroySession(db, sessionId)"
+      ],
+      "dependencies": []
+    },
+    "lib/csrf.js": {
+      "description": "CSRF token issue + validate. Tokens are per-session and checked on POST.",
+      "exports": [
+        "issueToken(sessionId) → token",
+        "validateToken(sessionId, token) → boolean"
+      ],
+      "dependencies": []
+    },
+    "lib/categorize.js": {
+      "description": "Rule engine: match a transaction's description against a rule set, return a category.",
+      "exports": [
+        "categorize(rules, description) → {categoryId, ruleId} | null"
+      ],
+      "dependencies": []
+    },
+    "lib/cleanDescription.js": {
+      "description": "Strip noise from bank descriptions (refs, card numbers, timestamps) before matching.",
+      "exports": [
+        "cleanDescription(raw) → string"
+      ],
+      "dependencies": []
+    },
+    "lib/rule_sets.js": {
+      "description": "Rule set CRUD and merge logic.",
+      "exports": [
+        "listRuleSets(db, userId)",
+        "getRuleSet(db, userId, id)",
+        "createRuleSet(db, userId, name)",
+        "mergeRuleSets(db, userId, srcId, dstId)"
+      ],
+      "dependencies": []
+    },
+    "lib/merge_view.js": {
+      "description": "Computes the side-by-side diff for the rule-set merge view.",
+      "exports": [
+        "buildMergeView(db, userId, srcId, dstId)"
+      ],
+      "dependencies": []
+    },
+    "lib/bootstrap.js": {
+      "description": "First-run DB schema creation. Idempotent — safe to run on every boot.",
+      "exports": [
+        "bootstrap(db)"
+      ],
+      "dependencies": []
+    },
+    "lib/migrate.js": {
+      "description": "Manual one-off migrations run via npm scripts.",
+      "exports": [
+        "(CLI entrypoint)"
+      ],
+      "dependencies": []
+    },
+    "lib/seed_data.js": {
+      "description": "Demo / smoke-test seed data. Real users (id=1, e.g. 'ruben') are NOT touched.",
+      "exports": [
+        "(CLI entrypoint)"
+      ],
+      "dependencies": []
+    },
+    "lib/parsers/imagin.js": {
+      "description": "Parser for Imagin bank CSV exports.",
+      "exports": [
+        "(parser)"
+      ],
+      "dependencies": []
+    },
+    "lib/parsers/imaginCards.js": {
+      "description": "Parser for Imagin card-specific CSV exports.",
+      "exports": [
+        "(parser)"
+      ],
+      "dependencies": []
+    },
+    "lib/parsers/tradeRepublic.js": {
+      "description": "Parser for Trade Republic CSV exports (comma-separated, 24 columns). Ingests CASH rows (transfers, card payments, interest, with optional tax netting) and TRADING rows (BUY/SELL, cost basis = abs(amount) + fee + tax). v1.1.0 (2026-06-11): all rounding goes through toMinor() (half-up, IEEE-754 safe) — no Math.round(* 100) left.",
+      "exports": [
+        "detect(text) — true for either quoted or bare 'datetime,date,account_type,category,type,' header",
+        "parse(text) — array of {external_id, occurred_at, amount_cents, currency, kind, description, raw}"
+      ],
+      "dependencies": [
+        "lib/money.js:toMinor"
+      ]
+    },
+    "locales/en.json": {
+      "description": "English translation bundle. Top-level keys: nav, auth, dashboard, transactions, rules, reports, settings, daterange, common, error. Missing keys return literal '[[t:KEY]]'.",
+      "exports": [
+        "(JSON bundle)"
+      ],
+      "dependencies": []
+    },
+    "locales/es.json": {
+      "description": "Spanish translation bundle. Same shape as en.json.",
+      "exports": [
+        "(JSON bundle)"
+      ],
+      "dependencies": []
+    },
+    "scripts/seed.js": {
+      "description": "Seed demo data. Smoke-test helper.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/create-user.js": {
+      "description": "Create a single user from the CLI.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/import.js": {
+      "description": "Import a CSV file from the CLI.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/import-cards.js": {
+      "description": "Import a card-specific CSV (ImaginCards) from the CLI.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/test.js": {
+      "description": "Smoke tests. Use 'pw-aa-bb-cc' as the test password. Cleans up `smoke%`/`shoot%`/`verify%` users after.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/migrate.js": {
+      "description": "Forward-only manual migrations.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/migrate-multi-user.js": {
+      "description": "One-off migration that introduced the user_id column on transactions.",
+      "exports": [
+        "(CLI)"
+      ],
+      "dependencies": []
+    },
+    "scripts/validation/": {
+      "description": "Per-cron validation scripts. One file per run, named _validation_<YYYY-MM-DD>.js (or .mjs). Generated by the finance-validator skill protocol. See scripts/validation/_validation_*.js for history.",
+      "exports": [],
+      "dependencies": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Drop-in service to add to your existing docker-compose.yml.
+# Add this under the existing `services:` key, and a matching volume.
+
+# services:
+#   finance:
+#     build: ./workspace/aimless/finance
+#     container_name: aimless-finance
+#     restart: unless-stopped
+#     ports:
+#       - "127.0.0.1:4174:4173"   # host 4174 → container 4173 (avoid clash with portfolio)
+#     volumes:
+#       - ./finance-data:/app/data
+#     environment:
+#       - COOKIE_SECRET=${FINANCE_COOKIE_SECRET:-change-me}
+
+# volumes:
+#   finance-data:

@@ -1,0 +1,441 @@
+{{! extends '_layout.html' }}
+<h1>{{t('reports.title')}}</h1>
+
+<form method="get" action="/reports" class="card filters" style="margin-bottom: 14px;">
+  <label>{{t('dashboard.filter_range')}}
+    <select name="preset" onchange="
+      // Picking a quick range auto-applies. We clear the from/to inputs
+      // first so a stale preset (e.g. 'last-6-months' from a previous
+      // visit) doesn't sneak in via the date fields and override the
+      // newly-picked preset. Picking 'custom' just lets the user type
+      // dates — it does not submit.
+      if (this.value === 'custom') return;
+      this.form.from.value = '';
+      this.form.to.value = '';
+      this.form.submit();
+    ">
+      <option value="custom"{{! range.custom ? ' selected' : '' }}>{{t('common.custom')}}</option>
+      {{! presets.map(([v, k]) => `<option value="${v}"${!range.custom && range.preset === v ? ' selected' : ''}>${t(k)}</option>`).join('') }}
+    </select>
+  </label>
+  <label>{{t('dashboard.filter_from')}}
+    <input type="date" name="from" value="{{range.from}}" />
+  </label>
+  <label>{{t('dashboard.filter_to')}}
+    <input type="date" name="to" value="{{range.to}}" />
+  </label>
+  <input type="hidden" name="granularity" value="{{granularity}}" />
+  <input type="hidden" name="limit" value="{{limit}}" />
+  <button class="btn" type="submit">{{t('common.apply')}}</button>
+  <span class="muted small">{{t('common.showing')}} <strong>{{range.label}}</strong> ({{range.from}} → {{range.to}})</span>
+</form>
+
+<div class="kpis">
+  <div class="kpi">
+    <div class="kpi-label">{{t('reports.kpi_income')}}</div>
+    <div class="kpi-value pos">{{fmtSigned(totals.in_cents)}}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{t('reports.kpi_expenses')}}</div>
+    <div class="kpi-value neg">-{{fmtEur(Math.abs(totals.out_cents))}}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{t('reports.kpi_net_with_count', { count: totals.count })}}</div>
+    <div class="kpi-value {{moneyClass(totals.net_cents)}}">{{fmtStat(totals.net_cents)}}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">{{t('reports.kpi_savings_rate')}}</div>
+    <div class="kpi-value {{totals.in_cents > 0 && totals.net_cents / totals.in_cents >= 0 ? 'pos' : 'neg'}}">
+      {{totals.in_cents > 0 ? ((totals.net_cents / totals.in_cents) * 100).toFixed(1) + '%' : '—'}}
+    </div>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{t('reports.gains_losses_title')}}</h2>
+    <span class="muted small">{{t('reports.gains_losses_subtitle')}}</span>
+  </div>
+  <form method="get" action="/reports" class="filters" style="margin-bottom: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+    {{! range.preset ? `<input type="hidden" name="preset" value="${range.preset}" />` : `<input type="hidden" name="from" value="${range.from}" /><input type="hidden" name="to" value="${range.to}" />` }}
+    <label class="muted small">{{t('reports.group_by')}}
+      <select name="granularity" onchange="this.form.submit()">
+        <option value="week"{{! granularity === 'week' ? ' selected' : '' }}>{{t('reports.week')}}</option>
+        <option value="month"{{! granularity === 'month' ? ' selected' : '' }}>{{t('reports.month')}}</option>
+        <option value="year"{{! granularity === 'year' ? ' selected' : '' }}>{{t('reports.year')}}</option>
+      </select>
+    </label>
+    <label class="muted small">{{t('reports.show')}}
+      <select name="limit" onchange="this.form.submit()">
+        <option value="20"{{! limit === 20 ? ' selected' : '' }}>{{t('reports.last_20')}}</option>
+        <option value="50"{{! limit === 50 ? ' selected' : '' }}>{{t('reports.last_50')}}</option>
+        <option value="100"{{! limit === 100 ? ' selected' : '' }}>{{t('reports.last_100')}}</option>
+        <option value="0"{{! limit === 0 ? ' selected' : '' }}>{{t('reports.all_scroll')}}</option>
+      </select>
+    </label>
+    <span class="muted small">
+      {{! periodRows.length }} {{! t(periodRows.length === 1 ? 'reports.periods_count_one' : 'reports.periods_count_other', { count: periodRows.length }) }}{{! truncated ? '' : t('reports.periods_truncated') }}
+    </span>
+  </form>
+
+  <div class="period-table-wrap" style="max-height: 360px; overflow-y: auto; border: 1px solid #2c2e33; border-radius: 6px;">
+    <table class="t period-table" style="margin: 0; border-collapse: separate; border-spacing: 0;">
+      <thead>
+        <tr>
+          <th style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.period')}}</th>
+          <th class="num" style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.income')}}</th>
+          <th class="num" style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.expenses')}}</th>
+          <th class="num" style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.net')}}</th>
+          <th class="num" style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.rate')}}</th>
+          <th class="num" style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;">{{t('reports.table.txns')}}</th>
+          <th style="background: var(--bg-2); position: sticky; top: 0; z-index: 1;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{! periodRows.map(p => `
+        <tr>
+          <td>
+            <a href="/transactions?date_from=${p.start}&date_to=${p.end}">
+              <strong>${p.label}</strong>
+            </a>
+          </td>
+          <td class="num pos">+${fmtEur(p.in_eur * 100)}</td>
+          <td class="num neg">-${fmtEur(p.out_eur * 100)}</td>
+          <td class="num ${p.net_eur >= 0 ? 'pos' : 'neg'}">${fmtStat(p.net_eur * 100)}</td>
+          <td class="num">${(p.savings_rate * 100).toFixed(1)}%</td>
+          <td class="num muted small">${p.count}</td>
+          <td><a class="muted small" href="/transactions?date_from=${p.start}&date_to=${p.end}">${t('common.view_more')}</a></td>
+        </tr>
+        `).join('') }}
+        {{! periodRows.length === 0 ? `<tr><td colspan="7" class="muted small" style="text-align:center; padding: 18px;">${t('reports.no_data_in_range')}</td></tr>` : '' }}
+      </tbody>
+    </table>
+  </div>
+  {{! truncated ? `<p class="muted small" style="margin-top: 8px;">${t('reports.truncation_notice', { count: periodRows.length })}</p>` : '' }}
+</section>
+
+<div class="chart-carousel" id="chartCarousel">
+  <div class="chart-carousel-head">
+    <button type="button" class="chart-carousel-title" id="chartCarouselTitle"
+            aria-label="{{t('reports.carousel_next_chart')}}">
+      <span class="chart-carousel-title-text">{{t('reports.income_vs_expenses_per', { granularity: t('reports.' + granularity) })}}</span>
+      <span class="chart-carousel-title-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+  <div class="chart-carousel-viewport" id="chartCarouselViewport">
+    <section class="card chart-slide is-current" data-slide="0" data-title="{{t('reports.income_vs_expenses_per', { granularity: t('reports.' + granularity) })}}">
+      <div class="chart-slide-aside card-head">
+        <span class="muted small">{{t('reports.rotator_label_period')}}</span>
+      </div>
+      <canvas id="chart-period"></canvas>
+    </section>
+    <section class="card chart-slide" data-slide="1" data-title="{{t('reports.income_vs_expenses_monthly')}}">
+      <div class="chart-slide-aside card-head">
+        <span class="muted small">{{t('reports.rotator_label_monthly')}}</span>
+      </div>
+      <canvas id="chart-monthly"></canvas>
+    </section>
+    <section class="card chart-slide" data-slide="2" data-title="{{t('reports.top_categories_chart')}}">
+      <div class="chart-slide-aside card-head">
+        <a class="muted small" href="/transactions?flow=out&date_from={{range.from}}&date_to={{range.to}}">{{t('dashboard.view_all_expenses')}}</a>
+      </div>
+      <canvas id="chart-cats"></canvas>
+    </section>
+    <section class="card chart-slide" data-slide="3" data-title="{{t('reports.cumulative_title')}}">
+      <div class="chart-slide-aside card-head">
+        <a class="muted small" href="#topMerchants">{{t('reports.view_top_merchants')}}</a>
+      </div>
+      <canvas id="chart-cumulative"></canvas>
+    </section>
+  </div>
+  <div class="chart-carousel-labels" id="chartCarouselLabels" role="tablist" aria-label="{{t('reports.carousel_charts')}}">
+    <button type="button" class="chart-carousel-label is-active" data-idx="0">{{t('reports.rotator_label_period')}}</button>
+    <button type="button" class="chart-carousel-label" data-idx="1">{{t('reports.rotator_label_monthly')}}</button>
+    <button type="button" class="chart-carousel-label" data-idx="2">{{t('reports.rotator_label_categories')}}</button>
+    <button type="button" class="chart-carousel-label" data-idx="3">{{t('reports.rotator_label_cumulative')}}</button>
+  </div>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <h2>{{t('reports.top_cats_by_spend')}}</h2>
+    <table class="t">
+      <thead><tr><th>{{t('reports.table.category')}}</th><th class="num">{{t('reports.table.txns')}}</th><th class="num">{{t('reports.table.total')}}</th><th></th></tr></thead>
+      <tbody>
+        {{! topCats.map(c => `
+        <tr>
+          <td><a href="/transactions?cat=${c.id}&flow=out&date_from=${range.from}&date_to=${range.to}"><span class="cat-dot" style="background:${c.color}"></span> ${c.name}</a></td>
+          <td class="num">${c.cnt}</td>
+          <td class="num neg">${fmtStat(c.total_cents)}</td>
+          <td><a class="muted small" href="/transactions?cat=${c.id}&flow=out&date_from=${range.from}&date_to=${range.to}">${t('common.view_more')}</a></td>
+        </tr>
+        `).join('') }}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>{{t('reports.top_merchants_by_spend')}}</h2>
+    <table class="t">
+      <thead><tr><th>{{t('reports.table.merchant')}}</th><th>{{t('reports.table.category')}}</th><th class="num">{{t('reports.table.txns')}}</th><th class="num">{{t('reports.table.total')}}</th><th></th></tr></thead>
+      <tbody>
+        {{! topMerchRows.map(m => `
+        <tr>
+          <td><a href="/transactions?merchant=${encodeURIComponent(m.merchant || '')}&flow=out&date_from=${range.from}&date_to=${range.to}"><code>${m.merchant || '(' + t('merchants.table.uncategorized').replace(/^- /, '').replace(/— /, '') + ')'}</code></a></td>
+          <td>${m.cat_name ? `<span class="cat-dot" style="background:${m.cat_color}"></span> ${m.cat_name}` : '<span class="warn">${t(\'merchants.table.uncategorized\')}</span>'}</td>
+          <td class="num">${m.cnt}</td>
+          <td class="num neg">${fmtStat(m.total_cents)}</td>
+          <td><a class="muted small" href="/transactions?merchant=${encodeURIComponent(m.merchant || '')}&flow=out&date_from=${range.from}&date_to=${range.to}">${t('common.view_more')}</a></td>
+        </tr>
+        `).join('') }}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+  // Chart labels come from the i18n bundle. Cached once so the
+  // tooltip callbacks don't re-look-up on every hover.
+  var L = {
+    income:     window.__i18n.t('reports.kpi_income'),
+    expense:    window.__i18n.t('reports.kpi_expenses'),
+    cumulative: window.__i18n.t('reports.cumulative_dataset'),
+  };
+
+  // The EUR formatter is used inside the tooltip callbacks. Cached
+  // for the same reason as the labels.
+  const fmtEur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+
+  // Initial server-rendered data, serialised into the page so
+  // Chart.js can build the 4 charts at load time.
+  const initialRange    = {{! JSON.stringify(range) }};
+  const initialMonthly  = {{! JSON.stringify(monthly) }};
+  const initialCats     = {{! JSON.stringify(topCats) }};
+  const initialCum      = {{! JSON.stringify(cumulative) }};
+  const initialPeriod   = {{! JSON.stringify(periodRows) }};
+  // The period chart reads oldest→newest, but the table on the
+  // page is newest→first, so we reverse once at load and store
+  // the reversed copy in state.
+  const initialPeriodAsc = initialPeriod.slice().reverse();
+
+  window.addEventListener('load', () => {
+    if (!window.Chart) return;
+
+    // ========================================================
+    // Module-scope state. Each chart instance is held by index
+    // (0/1/2/3) so the rotator can reach it to resize/update
+    // when the user cycles to it. The click handlers read from
+    // state.* instead of closure-captured values, so they stay
+    // correct if the data is ever refreshed client-side.
+    // ========================================================
+    const state = {
+      charts:       [null, null, null, null],  // [period, monthly, cats, cumulative]
+      range:        initialRange,
+      monthly:      initialMonthly,
+      cats:         initialCats,
+      cumulative:   initialCum,
+      periodAsc:    initialPeriodAsc,
+      current:      0,
+    };
+
+    // Common tooltip formatting: stat convention for line/cumulative
+    // (no + for positive), action convention for income vs expense
+    // bars (income gets +, expense gets -). Used by every chart
+    // except the doughnut (cats) which doesn't have a tooltip label.
+    function lineLabel(item) {
+      const v = item.parsed.y || 0;
+      const sign = v < 0 ? '-' : '';
+      return item.dataset.label + ': ' + sign + fmtEur.format(Math.abs(v));
+    }
+    function barLabel(item, isIncome) {
+      const v = item.parsed.y || 0;
+      const sign = isIncome
+        ? (v >= 0 ? '+' : '-')
+        : (v > 0 ? '-' : '+');
+      return item.dataset.label + ': ' + sign + fmtEur.format(Math.abs(v));
+    }
+    const tickColor = '#adb5bd';
+    function standardScales() {
+      return {
+        x: { ticks: { color: tickColor } },
+        y: { ticks: { color: tickColor } },
+      };
+    }
+
+    // ========================================================
+    // SLIDE 0 — chart-period: Income vs expenses at the user-
+    // chosen granularity (week/month/year). The drill-down on
+    // click lands on that period's date range in /transactions.
+    // ========================================================
+    state.charts[0] = new Chart(document.getElementById('chart-period'), {
+      type: 'bar',
+      data: {
+        labels: state.periodAsc.map(p => p.label),
+        datasets: [
+          { label: L.income,  data: state.periodAsc.map(p => p.in_eur),  backgroundColor: '#37b24d' },
+          { label: L.expense, data: state.periodAsc.map(p => p.out_eur), backgroundColor: '#fa5252' },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,  // height is driven by CSS aspect-ratio
+        onClick: (ev, items) => {
+          if (!items.length) return;
+          const i = items[0].index;
+          const p = state.periodAsc[i];
+          const params = new URLSearchParams({ date_from: p.start, date_to: p.end });
+          const ds = items[0].datasetIndex;
+          if (ds === 0) params.set('flow', 'in');
+          if (ds === 1) params.set('flow', 'out');
+          window.location = '/transactions?' + params.toString();
+        },
+        plugins: {
+          legend: { labels: { color: tickColor } },
+          tooltip: { callbacks: { label: (item) => barLabel(item, item.datasetIndex === 0) } },
+        },
+        scales: {
+          x: { ticks: { color: tickColor, maxRotation: 60, minRotation: 0 } },
+          y: { ticks: { color: tickColor } },
+        },
+      },
+    });
+
+    // ========================================================
+    // SLIDE 1 — chart-monthly: Income vs expenses per month.
+    // ========================================================
+    state.charts[1] = new Chart(document.getElementById('chart-monthly'), {
+      type: 'bar',
+      data: {
+        labels: state.monthly.map(m => m.label),
+        datasets: [
+          { label: L.income,  data: state.monthly.map(m => m.in_eur),  backgroundColor: '#37b24d' },
+          { label: L.expense, data: state.monthly.map(m => m.out_eur), backgroundColor: '#fa5252' },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        onClick: (ev, items) => {
+          if (!items.length) return;
+          const i = items[0].index;
+          const m = state.monthly[i];
+          const params = new URLSearchParams({ date_from: m.start, date_to: m.end.slice(0,10) });
+          const ds = items[0].datasetIndex;
+          if (ds === 0) params.set('flow', 'in');
+          if (ds === 1) params.set('flow', 'out');
+          window.location = '/transactions?' + params.toString();
+        },
+        plugins: {
+          legend: { labels: { color: tickColor } },
+          tooltip: { callbacks: { label: (item) => barLabel(item, item.datasetIndex === 0) } },
+        },
+        scales: standardScales(),
+      },
+    });
+
+    // ========================================================
+    // SLIDE 2 — chart-cats: Top spending categories. The
+    // dashboard's cats chart is a doughnut; here we use a
+    // horizontal bar (indexAxis: 'y') because comparing 12
+    // category totals reads better as bars than as wedges.
+    // Click drills into the category for the current range.
+    // ========================================================
+    state.charts[2] = new Chart(document.getElementById('chart-cats'), {
+      type: 'bar',
+      data: {
+        labels: state.cats.map(c => c.name),
+        datasets: [{ data: state.cats.map(c => c.total_eur), backgroundColor: state.cats.map(c => c.color) }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        onClick: (ev, items) => {
+          if (!items.length) return;
+          const c = state.cats[items[0].index];
+          const params = new URLSearchParams({
+            cat: c.id, flow: 'out',
+            date_from: state.range.from, date_to: state.range.to,
+          });
+          window.location = '/transactions?' + params.toString();
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (item) => {
+            const v = item.parsed.x || 0;
+            return fmtEur.format(Math.abs(v));
+          } } },
+        },
+        scales: standardScales(),
+      },
+    });
+
+    // ========================================================
+    // SLIDE 3 — chart-cumulative: Cumulative net worth (running
+    // total of income - expenses). One line, light blue fill
+    // below. Tooltip uses the stat convention (no + for positive).
+    // ========================================================
+    state.charts[3] = new Chart(document.getElementById('chart-cumulative'), {
+      type: 'line',
+      data: {
+        labels: state.cumulative.map(c => c.label),
+        datasets: [{
+          label: L.cumulative,
+          data: state.cumulative.map(c => c.cum_net_eur),
+          borderColor: '#4dabf7',
+          backgroundColor: 'rgba(77, 171, 247, 0.15)',
+          fill: true,
+          tension: 0.2,
+          pointRadius: 2,
+          pointHoverRadius: 4,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: tickColor } },
+          tooltip: { callbacks: { label: lineLabel } },
+        },
+        scales: standardScales(),
+      },
+    });
+
+    // ========================================================
+    // Chart rotator: same UX as the dashboard. Clicking the
+    // title cycles to the next chart; the labels below jump
+    // directly. One chart visible at a time on every viewport
+    // — the previous 4-stacked-on-desktop layout is gone,
+    // making the page far less vertical on wide screens.
+    // ========================================================
+    const viewport   = document.getElementById('chartCarouselViewport');
+    const titleEl    = document.getElementById('chartCarouselTitle');
+    const labelsEl   = document.getElementById('chartCarouselLabels');
+    const slides     = viewport ? Array.from(viewport.querySelectorAll('.chart-slide')) : [];
+    const N          = slides.length;
+    const labels     = labelsEl ? Array.from(labelsEl.querySelectorAll('.chart-carousel-label')) : [];
+    const titleTextEl = titleEl ? titleEl.querySelector('.chart-carousel-title-text') : null;
+
+    function go(i) {
+      state.current = ((i % N) + N) % N;
+      const slide = slides[state.current];
+      slides.forEach((s, k) => s.classList.toggle('is-current', k === state.current));
+      if (titleTextEl) titleTextEl.textContent = slide.dataset.title || titleTextEl.textContent;
+      labels.forEach((d, k) => d.classList.toggle('is-active', k === state.current));
+      // The chart that just became visible was display:none
+      // until now. Chart.js needs an explicit resize() + update()
+      // when the canvas goes from hidden to visible, otherwise
+      // the freshly-revealed chart is empty or stretched.
+      const chart = state.charts[state.current];
+      if (chart) requestAnimationFrame(() => { chart.resize(); chart.update('none'); });
+    }
+    if (titleEl) titleEl.addEventListener('click', () => go(state.current + 1));
+    labels.forEach((d) => d.addEventListener('click', () => go(parseInt(d.dataset.idx, 10))));
+
+    // Make sure the charts that started visible paint at the
+    // right size (Chart.js sometimes lays out before the CSS
+    // aspect-ratio is computed, especially on first load).
+    requestAnimationFrame(() => {
+      state.charts.forEach((c) => { if (c) { c.resize(); } });
+    });
+  });
+</script>

@@ -1,0 +1,56 @@
+{{! extends '_layout.html' }}
+<h1>{{t('transaction_edit.title')}}</h1>
+
+<form method="post" action="/transactions/{{tx.id}}" class="edit-form">
+  <input type="hidden" name="_csrf" value="{{csrf}}" />
+
+  <div class="row">
+    <label>{{t('transaction_edit.date')}} <input name="occurred_at" value="{{tx.occurred_at}}" required /></label>
+    <label>{{t('transaction_edit.amount_cents')}} <input name="amount_cents" type="number" value="{{tx.amount_cents}}" required /></label>
+    <label>{{t('transaction_edit.currency')}} <input name="currency" value="{{tx.currency}}" /></label>
+    <label>{{t('transaction_edit.kind')}} <input name="kind" value="{{tx.kind || ''}}" /></label>
+  </div>
+
+  <label>{{t('transaction_edit.description')}}
+    <input name="description_raw" value="{{tx.description_raw}}" required />
+  </label>
+
+  <div class="row">
+    <label>{{t('transaction_edit.category')}}
+      <select name="category_id">
+        <option value="">{{t('transaction_edit.category_uncategorized')}}</option>
+        {{! categories.map(c => `<option value="${c.id}" ${c.id == tx.category_id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('') }}
+      </select>
+    </label>
+    <label>{{t('transaction_edit.subcategory')}}
+      <input name="subcategory" value="{{tx.subcategory || ''}}" placeholder="{{t('common.optional')}}" />
+    </label>
+    <label class="cb">{{t('transaction_edit.learn_merchant')}}
+      <input type="checkbox" name="learn" value="1" />
+    </label>
+  </div>
+
+  <label>{{t('transaction_edit.note')}}
+    <textarea name="note" rows="2">{{tx.note || ''}}</textarea>
+  </label>
+
+  <div class="row">
+    <button class="primary" type="submit">{{t('common.save')}}</button>
+    <a href="/transactions">{{t('common.cancel')}}</a>
+  </div>
+</form>
+
+<form method="post" action="/transactions/{{tx.id}}/delete" class="inline delete-form"
+      onsubmit="return confirm(window.__i18n.t('transaction_edit.confirm_delete'))">
+  <input type="hidden" name="_csrf" value="{{csrf}}" />
+  <button class="danger" type="submit">{{t('actions.delete_transaction')}}</button>
+</form>
+
+<section class="card">
+  <h2>{{t('transaction_edit.details_title')}}</h2>
+  <dl class="dl">
+    <dt>{{t('transaction_edit.source')}}</dt><dd>{{tx.source}}</dd>
+    <dt>{{t('transaction_edit.external_id')}}</dt><dd class="muted small">{{tx.external_id || '—'}}</dd>
+    <dt>{{t('transaction_edit.imported')}}</dt><dd class="muted small">{{tx.created_at}}</dd>
+  </dl>
+</section>

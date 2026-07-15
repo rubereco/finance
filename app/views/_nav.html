@@ -1,0 +1,14 @@
+    <nav class="nav">
+      <a href="/">{{t('nav.dashboard')}}</a>
+      <a href="/reports">{{t('nav.reports')}}</a>
+      <a href="/transactions">{{t('nav.transactions')}}</a>
+      <a href="/rules">{{t('nav.rules')}}</a>
+      <a href="/rule-sets">{{t('nav.rule_sets')}}</a>
+      <a href="/merchants">{{t('nav.merchants')}}</a>
+      <a href="/ingestion">{{t('nav.ingestion')}}</a>
+      <span class="user">@{{user.username}}</span>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="_csrf" value="{{csrf}}" />
+        <button class="link" type="submit">{{t('actions.log_out')}}</button>
+      </form>
+    </nav>

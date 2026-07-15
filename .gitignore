@@ -1,0 +1,11 @@
+node_modules/
+data/
+.env
+*.log
+.DS_Store
+
+# Archived / recovered content (kept locally, never pushed)
+.archive/
+scripts/.archive/
+scripts/_archive/
+.preview/.archive/

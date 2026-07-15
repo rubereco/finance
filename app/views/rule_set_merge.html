@@ -1,0 +1,46 @@
+{{! extends '_layout.html' }}
+<h1>{{t('rule_set_merge.title', { name: set.name })}}</h1>
+
+<p class="muted">
+  {{! t('rule_set_merge.intro') }}
+</p>
+
+{{! summaryHtml }}
+
+<form method="post" action="/rule-sets/{{ set.id }}/merge/apply" id="merge-form">
+  <input type="hidden" name="_csrf" value="{{ csrf }}" />
+  <input type="hidden" name="decisions" id="decisions-json" />
+  {{! itemsHtml }}
+  {{! footerHtml }}
+</form>
+
+{{! nothingToDoHtml }}
+
+<script>
+(function() {
+  var changes = {{! changesJson }};
+  var form = document.getElementById('merge-form');
+  if (!form) return;
+  form.addEventListener('submit', function() {
+    var items = document.querySelectorAll('.merge-item');
+    var decisions = [];
+    items.forEach(function(el, i) {
+      var checked = el.querySelector('input[name="d-' + i + '"]:checked');
+      if (!checked) return;
+      var change = changes[i];
+      if (!change) return;
+      decisions.push({
+        sysId:  change.sys  ? change.sys.id  : null,
+        userId: change.user ? change.user.id : null,
+        kind:   change.kind,
+        action: checked.value,
+      });
+    });
+    document.getElementById('decisions-json').value = JSON.stringify(decisions);
+  });
+})();
+</script>
+
+<p class="muted small" style="margin-top:2em">
+  {{! t('rule_set_merge.footer_help', { id: set.id }) }}
+</p>

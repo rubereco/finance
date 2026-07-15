@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="{{locale || 'en'}}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{title || t('app.name')}}</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script>
+    // Translation bundle. The server serializes a flat key→string
+    // dict for the active locale (with English merged in as a
+    // safety-net fallback). We wrap that dict in a t() function in
+    // pure JS so client scripts can call `window.__i18n.t(key, vars)`
+    // just like the server does in templates. JSON.stringify cannot
+    // carry functions across the wire, so we reconstruct it here.
+    (function () {
+      var bundle = {{! JSON.stringify(i18nClient) }};
+      function t(key, vars) {
+        var s = bundle.dict[key];
+        if (s == null) return '[[t:' + key + ']]';
+        if (!vars) return s;
+        return s.replace(/\$\{\s*([\w.]+)\s*\}/g, function (whole, name) {
+          var parts = name.split('.');
+          var v = vars;
+          for (var i = 0; i < parts.length; i++) {
+            if (v == null || typeof v !== 'object') return whole;
+            v = v[parts[i]];
+          }
+          return v == null ? whole : String(v);
+        });
+      }
+      window.__i18n = { locale: bundle.locale, locales: bundle.locales, t: t, dict: bundle.dict };
+    })();
+  </script>
+  <script>
+    // Theme bootstrap. Runs synchronously in <head> so the body
+    // paints with the right palette — no flash of the wrong theme.
+    // Order of preference:
+    //   1. URL ?theme=light|dark (set server-side for previews)
+    //   2. localStorage["theme"] ("light" or "dark") — user choice
+    //   3. prefers-color-scheme media query — system default
+    //   4. "dark" — fallback
+    (function () {
+      try {
+        var qs = new URLSearchParams(location.search);
+        var qTheme = qs.get('theme');
+        var stored = localStorage.getItem('theme');
+        var theme = (qTheme === 'light' || qTheme === 'dark') ? qTheme
+          : (stored || (window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light' : 'dark'));
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="hamburger" id="hamburger"
+            type="button"
+            aria-label="{{t('nav.open_menu')}}"
+            aria-controls="nav-drawer"
+            aria-expanded="false">
+      <span class="hamburger-icon" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
+    </button>
+    <div class="brand">
+      <a href="/">{{t('app.brand')}}</a>
+    </div>
+    {{! nav_html }}
+    <div class="topbar-actions">
+      <form method="post" action="/api/locale" class="lang-switcher inline" id="lang-form" title="{{t('nav.language')}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}" />
+        <label class="lang-label" for="lang-select">
+          <span aria-hidden="true">🌐</span>
+          <span class="sr-only">{{t('nav.language')}}</span>
+        </label>
+        <select name="locale" id="lang-select" onchange="this.form.submit()" aria-label="{{t('nav.language')}}">
+          {{! locales.map(l => `<option value="${l.code}"${l.code === locale ? ' selected' : ''}>${l.flag} ${l.label}</option>`).join('') }}
+        </select>
+      </form>
+      <button class="theme-toggle" id="theme-toggle"
+              type="button"
+              aria-label="{{t('theme.toggle')}}"
+              title="{{t('theme.toggle_title')}}">
+        <span class="icon-sun" aria-hidden="true">☀</span>
+        <span class="icon-moon" aria-hidden="true">☾</span>
+      </button>
+    </div>
+  </header>
+  <div class="nav-drawer-backdrop" id="nav-backdrop" hidden></div>
+  <aside class="nav-drawer" id="nav-drawer" aria-label="{{t('nav.open_menu')}}" hidden>
+    <div class="nav-drawer-header">
+      <span class="muted small">{{t('app.brand')}}</span>
+      <button class="nav-drawer-close" type="button" aria-label="{{t('nav.close_menu')}}" data-close-drawer>×</button>
+    </div>
+    <div class="nav-drawer-body">
+      {{! nav_html }}
+    </div>
+  </aside>
+  <main class="container">
+    {{! sessionFlash ? `<p class="flash ${sessionFlashKind ? 'flash-' + sessionFlashKind : ''}">${sessionFlash}</p>` : '' }}
+    {{!_body}}
+  </main>
+  <footer class="footer">
+    <span class="muted">{{t('app.tagline')}}</span>
+  </footer>
+  <script>
+    // Theme toggle. Updates the DOM, persists to localStorage, and
+    // mirrors the new value to other open tabs via the storage event.
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var current = document.documentElement.getAttribute('data-theme') || 'dark';
+        var next = current === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('theme', next); } catch (e) { /* no-op */ }
+      });
+      // Keep multiple tabs in sync.
+      window.addEventListener('storage', function (e) {
+        if (e.key === 'theme' && (e.newValue === 'light' || e.newValue === 'dark')) {
+          document.documentElement.setAttribute('data-theme', e.newValue);
+        }
+      });
+    })();
+
+    // Mark the current nav link active based on the URL. Done in JS
+    // (not server-side) so the layout template doesn't have to know
+    // the request path. Pure cosmetic — the links still work.
+    (function () {
+      var path = window.location.pathname;
+      document.querySelectorAll('.nav a').forEach(function (a) {
+        var href = a.getAttribute('href') || '';
+        if (href === path || (href !== '/' && path.indexOf(href) === 0)) {
+          a.classList.add('active');
+        }
+      });
+    })();
+
+    // Mobile nav drawer. The hamburger is hidden on desktop and the
+    // nav is inline. On mobile the hamburger shows, the inline nav is
+    // hidden, and the drawer slides in. Body scroll is locked while
+    // open. Escape closes.
+    (function () {
+      var btn      = document.getElementById('hamburger');
+      var drawer   = document.getElementById('nav-drawer');
+      var backdrop = document.getElementById('nav-backdrop');
+      if (!btn || !drawer || !backdrop) return;
+      var t        = (window.__i18n && window.__i18n.t) ? window.__i18n.t : function (k) { return k; };
+      var labelOpen  = t('nav.open_menu');
+      var labelClose = t('nav.close_menu');
+
+      function open() {
+        drawer.hidden = false;
+        backdrop.hidden = false;
+        // Force reflow so the transition fires from the hidden state.
+        drawer.offsetHeight;
+        drawer.classList.add('is-open');
+        backdrop.classList.add('is-open');
+        btn.setAttribute('aria-expanded', 'true');
+        btn.setAttribute('aria-label', labelClose);
+        document.body.classList.add('nav-drawer-open');
+      }
+      function close() {
+        drawer.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', labelOpen);
+        document.body.classList.remove('nav-drawer-open');
+        // Wait for the transition to finish before hiding (so it animates out).
+        setTimeout(function () {
+          if (!drawer.classList.contains('is-open')) {
+            drawer.hidden = true;
+            backdrop.hidden = true;
+          }
+        }, 220);
+      }
+      btn.addEventListener('click', function () {
+        if (drawer.classList.contains('is-open')) close();
+        else open();
+      });
+      backdrop.addEventListener('click', close);
+      drawer.addEventListener('click', function (e) {
+        if (e.target.closest('[data-close-drawer]')) { close(); return; }
+        // Close when any nav link inside the drawer is clicked.
+        if (e.target.closest('a')) close();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && drawer.classList.contains('is-open')) close();
+      });
+    })();
+  </script>
+</body>
+</html>

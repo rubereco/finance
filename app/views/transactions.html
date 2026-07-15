@@ -1,0 +1,148 @@
+{{! extends '_layout.html' }}
+<h1>{{t('transactions.title')}}</h1>
+
+<form method="get" action="/transactions" class="filters" id="tx-filters">
+  <input type="search" name="q" value="{{q || ''}}" placeholder="{{t('transactions.search_placeholder')}}" id="q-input" autocomplete="off" />
+  <select name="cat">
+    <option value="">{{t('transactions.all_categories')}}</option>
+    {{! categories.map(c => `<option value="${c.id}" ${c.id == cat ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('') }}
+  </select>
+  <select name="src">
+    <option value="">{{t('transactions.all_sources')}}</option>
+    {{! sources.map(s => `<option value="${s.id}" ${s.id == src ? 'selected' : ''}>${s.name}</option>`).join('') }}
+  </select>
+  <select name="flow">
+    <option value="">{{t('transactions.all_flow')}}</option>
+    <option value="in"  {{flow === 'in'  ? 'selected' : ''}}>{{t('transactions.flow_income')}}</option>
+    <option value="out" {{flow === 'out' ? 'selected' : ''}}>{{t('transactions.flow_expense')}}</option>
+  </select>
+  <input type="date" name="date_from" value="{{date_from || ''}}" title="{{t('transactions.title_from')}}" id="date-from" min="{{minDate || ''}}" max="{{maxDate || ''}}" />
+  <input type="date" name="date_to"   value="{{date_to   || ''}}" title="{{t('transactions.title_to')}}"   id="date-to"   min="{{minDate || ''}}" max="{{maxDate || ''}}" />
+  <label class="cb"><input type="checkbox" name="uncat" value="1" {{uncat ? 'checked' : ''}} /> {{t('transactions.filter_uncat_only')}}</label>
+  <button type="submit">{{t('common.filter')}}</button>
+  <a class="muted" href="/transactions">{{t('common.reset')}}</a>
+</form>
+
+<div class="date-presets" aria-label="{{t('transactions.search_placeholder')}}">
+  <span class="muted small">{{t('common.quick')}}</span>
+  <button type="button" data-preset="7d">{{t('transactions.date_preset_7d')}}</button>
+  <button type="button" data-preset="30d">{{t('transactions.date_preset_30d')}}</button>
+  <button type="button" data-preset="90d">{{t('transactions.date_preset_90d')}}</button>
+  <button type="button" data-preset="this-month">{{t('transactions.date_preset_this_month')}}</button>
+  <button type="button" data-preset="last-month">{{t('transactions.date_preset_last_month')}}</button>
+  <button type="button" data-preset="ytd">{{t('transactions.date_preset_ytd')}}</button>
+  <button type="button" data-preset="all">{{t('transactions.date_preset_all')}}</button>
+</div>
+
+<p class="muted small" id="tx-count">{{! t(total === 1 ? 'transactions.count_matching_one' : 'transactions.count_matching_other', { n: total }) }}</p>
+
+<div class="scroll-x"><table class="t responsive">
+  <thead>
+    <tr><th scope="col">{{t('transactions.table.date')}}</th><th scope="col">{{t('transactions.table.description')}}</th><th scope="col">{{t('transactions.table.source')}}</th><th scope="col">{{t('transactions.table.category')}}</th><th scope="col" class="num">{{t('transactions.table.amount')}}</th><th scope="col"></th></tr>
+  </thead>
+  <tbody>
+    {{! rows.map(tx => `
+    <tr class="${tx.category_id ? '' : 'warn-row'}">
+      <td class="muted small" data-label="${t('transactions.table.date')}">${tx.date}</td>
+      <td data-label="${t('transactions.table.description')}">
+        ${tx.description}
+        ${tx.subcategory ? `<br><span class="muted small">${tx.subcategory}</span>` : ''}
+      </td>
+      <td class="muted small" data-label="${t('transactions.table.source')}">${tx.source}</td>
+      <td data-label="${t('transactions.table.category')}">
+        <form method="post" action="/transactions/${tx.id}/categorize" class="inline cat-form">
+          <input type="hidden" name="_csrf" value="${csrf}" />
+          <select name="category_id" onchange="this.form.submit()" aria-label="${t('transactions.table.category')}">
+            <option value="">${t('transactions.table.pick')}</option>
+            ${categories.map(c => `<option value="${c.id}" ${c.id == tx.category_id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
+          </select>
+        </form>
+      </td>
+      <td class="num ${tx.amount_cents >= 0 ? 'pos' : 'neg'}" data-label="${t('transactions.table.amount')}">${fmtSigned(tx.amount_cents)}</td>
+      <td class="actions">
+        <a class="muted small" href="/transactions/${tx.id}">${t('common.edit').toLowerCase()}</a>
+        <form method="post" action="/transactions/${tx.id}/delete" class="inline"
+              onsubmit="return confirm('${t('transactions.confirm_delete_txn', { description: (tx.description || '').replace(/['\"\\\\]/g, '').slice(0, 60), amount: fmtEur(tx.amount_cents) })}')">
+          <input type="hidden" name="_csrf" value="${csrf}" />
+          <button class="link danger" type="submit">${t('common.delete').toLowerCase()}</button>
+        </form>
+      </td>
+    </tr>
+    `).join('') }}
+  </tbody>
+</table></div>
+
+{{! total > 50 ? `
+<nav class="paging">
+  <a class="${page <= 1 ? 'disabled' : ''}" href="?${qs({ ...qparams, page: Math.max(1, page - 1) })}">${t('transactions.prev')}</a>
+  <span class="muted">${t('transactions.page_one', { page: page })}</span>
+  <a class="${rows.length < 50 ? 'disabled' : ''}" href="?${qs({ ...qparams, page: page + 1 })}">${t('transactions.next')}</a>
+</nav>
+` : '' }}
+
+<script>
+(function () {
+  const form = document.getElementById('tx-filters');
+  if (!form) return;
+
+  // ─── Live search: debounce 300ms after typing stops ───
+  const qInput = document.getElementById('q-input');
+  let submitTimer = null;
+  function debounceSubmit(ms) {
+    if (submitTimer) clearTimeout(submitTimer);
+    submitTimer = setTimeout(() => form.submit(), ms);
+  }
+  if (qInput) {
+    qInput.addEventListener('input', () => debounceSubmit(300));
+  }
+
+  // ─── Other inputs: submit on change (immediate, no debounce) ───
+  form.querySelectorAll('select, input[type=date], input[type=checkbox]').forEach(el => {
+    if (el === qInput) return;
+    el.addEventListener('change', () => form.submit());
+  });
+
+  // ─── Date presets: fill the date inputs and submit ───
+  // Today is the upper bound; the lower bound is computed per-preset.
+  // "All" clears the dates (shows everything).
+  function fmt(d) { return d.toISOString().slice(0, 10); }
+  function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function endOfMonth(d)   { return new Date(d.getFullYear(), d.getMonth() + 1, 0); }
+
+  function applyPreset(name) {
+    const today = new Date();
+    let from = '', to = '';
+    switch (name) {
+      case '7d':  from = fmt(new Date(today.getTime() - 6 * 86400000));  to = fmt(today); break;
+      case '30d': from = fmt(new Date(today.getTime() - 29 * 86400000)); to = fmt(today); break;
+      case '90d': from = fmt(new Date(today.getTime() - 89 * 86400000)); to = fmt(today); break;
+      case 'this-month': from = fmt(startOfMonth(today)); to = fmt(endOfMonth(today)); break;
+      case 'last-month': {
+        const lm = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        from = fmt(startOfMonth(lm)); to = fmt(endOfMonth(lm)); break;
+      }
+      case 'ytd': from = today.getFullYear() + '-01-01'; to = fmt(today); break;
+      case 'all': from = ''; to = ''; break;
+    }
+    document.getElementById('date-from').value = from;
+    document.getElementById('date-to').value = to;
+    form.submit();
+  }
+
+  document.querySelectorAll('.date-presets button[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  // ─── Highlight active preset on load ───
+  const fromVal = document.getElementById('date-from').value;
+  const toVal = document.getElementById('date-to').value;
+  const today = fmt(new Date());
+  if (!fromVal && !toVal) {
+    document.querySelector('.date-presets button[data-preset="all"]')?.classList.add('active');
+  } else if (fromVal === today || toVal === today) {
+    document.querySelectorAll('.date-presets button[data-preset]').forEach(btn => {
+      btn.classList.remove('active');
+    });
+  }
+})();
+</script>

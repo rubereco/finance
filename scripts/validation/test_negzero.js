@@ -1,0 +1,16 @@
+const db = new (require('better-sqlite3'))(':memory:');
+db.pragma('foreign_keys = ON');
+db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT);
+  CREATE TABLE categories (id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, type TEXT);
+  CREATE TABLE transactions (id INTEGER PRIMARY KEY, user_id INTEGER, occurred_at TEXT, amount_cents INTEGER, flow TEXT, category_id INTEGER);`);
+db.prepare('INSERT INTO users VALUES (1,?,?)').run('u1','x');
+const r = db.prepare("SELECT COALESCE(SUM(CASE WHEN flow='out' AND category_id IS NOT NULL AND category_id NOT IN (NULL) THEN amount_cents ELSE 0 END), 0) AS o FROM transactions WHERE user_id=1").get();
+console.log('row.o =', r.o, 'typeof:', typeof r.o);
+const v = -(r.o || 0);
+console.log('-(r.o||0) =', v);
+console.log('Object.is(v, 0):', Object.is(v, 0));
+console.log('Object.is(v, -0):', Object.is(v, -0));
+console.log('v === 0:', v === 0);
+console.log('v + 0:', v + 0);
+console.log('Math.abs(v):', Math.abs(v));
+console.log('JSON.stringify(v):', JSON.stringify(v));

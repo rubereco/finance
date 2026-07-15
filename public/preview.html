@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Theme preview</title>
+  <link rel="stylesheet" href="/app.css" />
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem('theme');
+        var theme = stored || (window.matchMedia &&
+          window.matchMedia('(prefers-color-scheme: light)').matches
+            ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+  <style>
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      min-height: 100vh;
+    }
+    .preview-pane {
+      padding: 24px;
+      overflow: auto;
+    }
+    .preview-pane.dark { background: var(--bg); color: var(--text); }
+    .preview-pane.light { background: var(--bg); color: var(--text); }
+    .preview-pane[data-theme="light"] { --bg: #f6f7f9; --bg-2: #fff; --bg-3: #f1f3f5; --line: #dee2e6; --text: #1f2933; --muted: #6b7280; --placeholder: #9ca3af; --accent: #1971c2; --accent-2: #1864ab; --on-accent: #fff; --pos: #2f9e44; --neg: #c92a2a; --warn: #b08900; --danger: #c92a2a; --tint-pos: rgba(47,158,68,0.10); --tint-neg: rgba(201,42,42,0.10); --tint-warn: rgba(176,137,0,0.10); --tint-accent: rgba(25,113,194,0.08); --tint-danger: rgba(201,42,42,0.08); --on-pos: #2f9e44; --on-neg: #c92a2a; --on-warn: #b08900; --on-danger: #c92a2a; --on-info: var(--accent); --bg-hover: #e9ecef; --shadow: 0 1px 2px rgba(15,17,21,0.04), 0 4px 12px rgba(15,17,21,0.06); --selection: rgba(25,113,194,0.20); --selection-text: #0a1116; }
+    .preview-pane[data-theme="dark"] { --bg: #0f1115; --bg-2: #161a22; --bg-3: #1f2530; --bg-hover: #232a35; --line: #2a313c; --text: #e9ecef; --muted: #868e96; --placeholder: #6c757d; --accent: #4dabf7; --accent-2: #74c0fc; --on-accent: #0a1116; --pos: #51cf66; --neg: #ff6b6b; --warn: #ffd43b; --danger: #fa5252; --tint-pos: rgba(81,207,102,0.12); --tint-neg: rgba(255,107,107,0.12); --tint-warn: rgba(255,212,59,0.10); --tint-accent: rgba(77,171,247,0.10); --tint-danger: rgba(250,82,82,0.10); --on-pos: #51cf66; --on-neg: #ff8787; --on-warn: #ffd43b; --on-danger: #ffa8a8; --on-info: var(--accent-2); --shadow: 0 1px 0 rgba(255,255,255,0.04), 0 1px 2px rgba(0,0,0,0.4); --selection: rgba(77,171,247,0.35); --selection-text: var(--text); }
+    .preview-pane h2 { color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <div class="preview-grid">
+    <div class="preview-pane" data-theme="dark">
+      <h2>Dark</h2>
+
+      <header class="topbar" style="position:relative">
+        <div class="brand"><a href="#">💰 Finance</a></div>
+        <nav class="nav">
+          <a href="#">Dashboard</a>
+          <a href="#" class="active">Transactions</a>
+          <a href="#">Rules</a>
+          <a href="#">Ingestion</a>
+          <span class="user">@ruben</span>
+        </nav>
+        <button class="theme-toggle" type="button" aria-label="Toggle theme">
+          <span class="icon-sun">☀</span>
+          <span class="icon-moon">☾</span>
+        </button>
+      </header>
+
+      <h1>Transactions</h1>
+
+      <details class="card what-do-these-mean">
+        <summary><strong>What do these numbers mean?</strong></summary>
+        <dl class="kpi-explain">
+          <div class="kex kex-income">
+            <dt>Income</dt>
+            <dd>
+              Money that came <em>into</em> your accounts during the selected period — paychecks, refunds, bank interest, transfers from other people.
+              <p class="kex-format"><span class="kex-swatch pos">+</span> Always a positive number, shown in green. Example: <code class="pos">+€1,240.50</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-expense">
+            <dt>Expenses</dt>
+            <dd>
+              Money that went <em>out</em> during the period — card payments, transfers to other people, taxes.
+              <p class="kex-format"><span class="kex-swatch neg">-</span> Shown as a positive number with a minus sign, in red. Example: <code class="neg">-€812.30</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-net">
+            <dt>Net</dt>
+            <dd>
+              Income minus expenses. <strong>Positive</strong> means you saved money in this period. <strong>Negative</strong> means you spent more than you earned.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€428.20</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-disposable">
+            <dt>Real disposable</dt>
+            <dd>
+              Like net, but ignores transfers between <em>your own</em> accounts and any investments — so it shows actual money available to spend on life, not money you just shuffled around.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€380.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-liquid">
+            <dt>Liquid</dt>
+            <dd>
+              What's in your bank and broker accounts right now — cash + positions valued <em>at cost</em>.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> A snapshot of today. Can be negative if you've overdrawn. Example: <code class="pos">+€2,150.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-deployed">
+            <dt>Deployed</dt>
+            <dd>
+              Money tied up in investments. You can't spend it without selling.
+              <p class="kex-format"><span class="kex-swatch pos">+</span> Shown as a positive amount, in green. Example: <code class="pos">+€3,500.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-wealth">
+            <dt>Wealth</dt>
+            <dd>
+              Liquid + Deployed. Your total net worth at cost basis.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€5,650.00</code></p>
+            </dd>
+          </div>
+        </dl>
+      </details>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">Income (30d)</div><div class="kpi-value pos">+€1,240.50</div></div>
+        <div class="kpi"><div class="kpi-label">Expenses (30d)</div><div class="kpi-value neg">-€812.30</div></div>
+        <div class="kpi"><div class="kpi-label">Net</div><div class="kpi-value pos">€428.20</div></div>
+        <div class="kpi"><div class="kpi-label">Categorised</div><div class="kpi-value pos">96%</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Filter</h2></div>
+        <form class="filters">
+          <input type="search" placeholder="Search description…" />
+          <select><option>All categories</option><option>Groceries</option><option>Gas</option></select>
+          <select><option>All sources</option><option>Imagin</option><option>Trade Republic</option></select>
+          <label class="cb"><input type="checkbox" /> Uncategorized only</label>
+          <button type="button" class="primary">Apply</button>
+          <a class="muted" href="#">Reset</a>
+        </form>
+      </div>
+
+      <table class="t">
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="muted small">2026-06-08</td><td>Coffee at the corner café</td><td><span class="cat-dot" style="background:#ffd43b"></span> Restaurants</td><td class="num neg">-€4.50</td><td><a class="muted small" href="#">edit</a></td></tr>
+          <tr class="warn-row"><td class="muted small">2026-06-08</td><td>SOMETHING UNCATEGORISED</td><td><em class="muted">—</em></td><td class="num neg">-€12.00</td><td><a class="muted small" href="#">edit</a></td></tr>
+          <tr><td class="muted small">2026-06-07</td><td>Salary</td><td><span class="cat-dot" style="background:#51cf66"></span> Payroll</td><td class="num pos">+€1,500.00</td><td><a class="muted small" href="#">edit</a></td></tr>
+        </tbody>
+      </table>
+
+      <p class="flash flash-success">Added transaction #5883: Coffee (-€4.50 EUR).</p>
+      <p class="flash flash-error">Could not import: bad CSV format.</p>
+      <p class="flash flash-warning">3 system defaults changed since you last reviewed.</p>
+
+      <div class="card">
+        <h2>Manual entry</h2>
+        <form class="rule-form">
+          <div class="row">
+            <label>Date<input type="date" value="2026-06-09" /></label>
+            <label>Amount (€)<input type="number" value="-12.34" /></label>
+          </div>
+          <label>Description<input placeholder="e.g. Coffee at the corner café" /></label>
+          <label>Category
+            <select><option>— let rules decide —</option><option>Groceries</option><option>Restaurants</option></select>
+          </label>
+          <div class="row-flex">
+            <button class="primary" type="button">Add transaction</button>
+            <button type="button">Cancel</button>
+            <button class="danger" type="button">Delete</button>
+            <button class="link" type="button">link action</button>
+            <button class="link danger" type="button">link danger</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card danger-card">
+        <summary><strong>Uncategorize…</strong></summary>
+        <p class="muted small">Clear user-assigned categories. Merchant matches are kept.</p>
+        <button class="danger" type="button">Uncategorize 234</button>
+      </div>
+
+      <p class="err">Wrong username or password.</p>
+
+      <span class="badge">system</span>
+      <span class="badge badge-add">3 new</span>
+      <span class="badge badge-conflict">10 changed</span>
+      <span class="badge badge-remove">2 removed</span>
+    </div>
+
+    <div class="preview-pane" data-theme="light">
+      <h2>Light</h2>
+
+      <header class="topbar" style="position:relative">
+        <div class="brand"><a href="#">💰 Finance</a></div>
+        <nav class="nav">
+          <a href="#">Dashboard</a>
+          <a href="#" class="active">Transactions</a>
+          <a href="#">Rules</a>
+          <a href="#">Ingestion</a>
+          <span class="user">@ruben</span>
+        </nav>
+        <button class="theme-toggle" type="button" aria-label="Toggle theme">
+          <span class="icon-sun">☀</span>
+          <span class="icon-moon">☾</span>
+        </button>
+      </header>
+
+      <h1>Transactions</h1>
+
+      <details class="card what-do-these-mean">
+        <summary><strong>What do these numbers mean?</strong></summary>
+        <dl class="kpi-explain">
+          <div class="kex kex-income">
+            <dt>Income</dt>
+            <dd>
+              Money that came <em>into</em> your accounts during the selected period — paychecks, refunds, bank interest, transfers from other people.
+              <p class="kex-format"><span class="kex-swatch pos">+</span> Always a positive number, shown in green. Example: <code class="pos">+€1,240.50</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-expense">
+            <dt>Expenses</dt>
+            <dd>
+              Money that went <em>out</em> during the period — card payments, transfers to other people, taxes.
+              <p class="kex-format"><span class="kex-swatch neg">-</span> Shown as a positive number with a minus sign, in red. Example: <code class="neg">-€812.30</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-net">
+            <dt>Net</dt>
+            <dd>
+              Income minus expenses. <strong>Positive</strong> means you saved money in this period. <strong>Negative</strong> means you spent more than you earned.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€428.20</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-disposable">
+            <dt>Real disposable</dt>
+            <dd>
+              Like net, but ignores transfers between <em>your own</em> accounts and any investments — so it shows actual money available to spend on life, not money you just shuffled around.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€380.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-liquid">
+            <dt>Liquid</dt>
+            <dd>
+              What's in your bank and broker accounts right now — cash + positions valued <em>at cost</em>.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> A snapshot of today. Can be negative if you've overdrawn. Example: <code class="pos">+€2,150.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-deployed">
+            <dt>Deployed</dt>
+            <dd>
+              Money tied up in investments. You can't spend it without selling.
+              <p class="kex-format"><span class="kex-swatch pos">+</span> Shown as a positive amount, in green. Example: <code class="pos">+€3,500.00</code></p>
+            </dd>
+          </div>
+          <div class="kex kex-wealth">
+            <dt>Wealth</dt>
+            <dd>
+              Liquid + Deployed. Your total net worth at cost basis.
+              <p class="kex-format"><span class="kex-swatch pos">+</span><span class="kex-swatch neg">-</span> Green when positive, red when negative. Example: <code class="pos">+€5,650.00</code></p>
+            </dd>
+          </div>
+        </dl>
+      </details>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">Income (30d)</div><div class="kpi-value pos">+€1,240.50</div></div>
+        <div class="kpi"><div class="kpi-label">Expenses (30d)</div><div class="kpi-value neg">-€812.30</div></div>
+        <div class="kpi"><div class="kpi-label">Net</div><div class="kpi-value pos">€428.20</div></div>
+        <div class="kpi"><div class="kpi-label">Categorised</div><div class="kpi-value pos">96%</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Filter</h2></div>
+        <form class="filters">
+          <input type="search" placeholder="Search description…" />
+          <select><option>All categories</option><option>Groceries</option><option>Gas</option></select>
+          <select><option>All sources</option><option>Imagin</option><option>Trade Republic</option></select>
+          <label class="cb"><input type="checkbox" /> Uncategorized only</label>
+          <button type="button" class="primary">Apply</button>
+          <a class="muted" href="#">Reset</a>
+        </form>
+      </div>
+
+      <table class="t">
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="muted small">2026-06-08</td><td>Coffee at the corner café</td><td><span class="cat-dot" style="background:#ffd43b"></span> Restaurants</td><td class="num neg">-€4.50</td><td><a class="muted small" href="#">edit</a></td></tr>
+          <tr class="warn-row"><td class="muted small">2026-06-08</td><td>SOMETHING UNCATEGORISED</td><td><em class="muted">—</em></td><td class="num neg">-€12.00</td><td><a class="muted small" href="#">edit</a></td></tr>
+          <tr><td class="muted small">2026-06-07</td><td>Salary</td><td><span class="cat-dot" style="background:#51cf66"></span> Payroll</td><td class="num pos">+€1,500.00</td><td><a class="muted small" href="#">edit</a></td></tr>
+        </tbody>
+      </table>
+
+      <p class="flash flash-success">Added transaction #5883: Coffee (-€4.50 EUR).</p>
+      <p class="flash flash-error">Could not import: bad CSV format.</p>
+      <p class="flash flash-warning">3 system defaults changed since you last reviewed.</p>
+
+      <div class="card">
+        <h2>Manual entry</h2>
+        <form class="rule-form">
+          <div class="row">
+            <label>Date<input type="date" value="2026-06-09" /></label>
+            <label>Amount (€)<input type="number" value="-12.34" /></label>
+          </div>
+          <label>Description<input placeholder="e.g. Coffee at the corner café" /></label>
+          <label>Category
+            <select><option>— let rules decide —</option><option>Groceries</option><option>Restaurants</option></select>
+          </label>
+          <div class="row-flex">
+            <button class="primary" type="button">Add transaction</button>
+            <button type="button">Cancel</button>
+            <button class="danger" type="button">Delete</button>
+            <button class="link" type="button">link action</button>
+            <button class="link danger" type="button">link danger</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card danger-card">
+        <summary><strong>Uncategorize…</strong></summary>
+        <p class="muted small">Clear user-assigned categories. Merchant matches are kept.</p>
+        <button class="danger" type="button">Uncategorize 234</button>
+      </div>
+
+      <p class="err">Wrong username or password.</p>
+
+      <span class="badge">system</span>
+      <span class="badge badge-add">3 new</span>
+      <span class="badge badge-conflict">10 changed</span>
+      <span class="badge badge-remove">2 removed</span>
+    </div>
+  </div>
+</body>
+</html>

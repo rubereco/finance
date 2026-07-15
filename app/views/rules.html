@@ -1,0 +1,295 @@
+{{! extends '_layout.html' }}
+<h1>{{t('rules.title')}}</h1>
+
+<div class="rule-set-bar">
+  <p class="muted">
+    {{t('rules.viewing_set')}} <strong>{{set.name}}</strong>
+    {{! set.is_system ? `<span class="badge">${t('rules.read_only')}</span>` : '' }}
+    {{! set.id === activeSetId ? ` &nbsp; <strong class="ok">${t('rules.active_badge')}</strong>` : '' }}
+  </p>
+  <form method="get" action="/rules" class="inline">
+    <label>{{t('rules.switch_set')}}
+      <select onchange="location.href='/rules?set=' + this.value">
+        {{! allSets.map(s => `<option value="${s.id}"${s.id === set.id ? ' selected' : ''}>${s.is_system ? '★ ' : ''}${s.name} (${s.rule_count})</option>`).join('') }}
+      </select>
+    </label>
+  </form>
+  &nbsp;
+  {{! set.id !== activeSetId ? `
+    <form method="post" action="/rule-sets/${set.id}/activate" class="inline">
+      <input type="hidden" name="_csrf" value="${csrf}" />
+      <button class="primary" type="submit">${t('actions.activate_set')}</button>
+    </form>
+  ` : '' }}
+  <a class="link" href="/rule-sets">{{t('actions.manage_sets')}}</a>
+</div>
+
+<form method="get" action="/rules" class="filters" id="rule-filters">
+  <input type="hidden" name="set" value="{{set.id}}" />
+  <label>{{t('rules.search_label')}}
+    <input name="q" value="{{filters.q || ''}}" placeholder="{{t('rules.search_placeholder')}}" maxlength="100" />
+  </label>
+  <label>{{t('rules.status_label')}}
+    <select name="enabled">
+      <option value="all" {{! (filters.enabled === 'all' || !filters.enabled) ? 'selected' : ''}}>{{t('common.all')}}</option>
+      <option value="1"   {{! filters.enabled === '1' ? 'selected' : ''}}>{{t('common.enabled')}}</option>
+      <option value="0"   {{! filters.enabled === '0' ? 'selected' : ''}}>{{t('common.disabled')}}</option>
+    </select>
+  </label>
+  <label>{{t('rules.category_label')}}
+    <select name="cat">
+      <option value="">{{t('common.any')}}</option>
+      {{! categories.map(c => '<option value="' + c.id + '"' + (filters.cat == c.id ? ' selected' : '') + '>' + (c.icon ? c.icon + ' ' : '') + c.name + '</option>').join('') }}
+    </select>
+  </label>
+  <button class="primary" type="submit">{{t('common.apply')}}</button>
+  <a class="muted small" href="/rules?set={{set.id}}">{{t('common.reset')}}</a>
+  <span class="muted small" style="margin-left:auto">
+    {{! t(rules.length === setRuleCount && rules.length === 1 ? 'rules.count_of_one' : 'rules.count_of_other', { shown: rules.length, total: setRuleCount }) }}
+  </span>
+</form>
+
+<p class="muted">
+  {{t('rules.intro')}}
+</p>
+
+{{! set.is_system ? `<p class="hint">${t('rules.system_readonly_hint')}</p>`
+: '<details class="card" open>'
+  + '<summary><strong>' + t('rules.new_rule_in_set') + '</strong></summary>'
+  + '<form method="post" action="/rules" class="rule-form" id="new-rule-form">'
+  + '<input type="hidden" name="_csrf" value="' + csrf + '" />'
+  + '<input type="hidden" name="rule_set_id" value="' + set.id + '" />'
+  + '<div class="row">'
+  + '<label>' + t('rules.new_rule_priority') + ' <input name="priority" type="number" value="100" /></label>'
+  + '<label>' + t('rules.new_rule_match_field') + ' <select name="match_field" id="new-rule-field">'
+  + '<option value="description">' + t('rules.match_field_description') + '</option>'
+  + '<option value="kind">' + t('rules.match_field_kind') + '</option>'
+  + '</select></label>'
+  + '<label>' + t('rules.new_rule_match_type') + ' <select name="match_type" id="new-rule-type">'
+  + '<option value="contains">' + t('rules.match_type_contains') + '</option>'
+  + '<option value="starts_with">' + t('rules.match_type_starts_with') + '</option>'
+  + '<option value="equals">' + t('rules.match_type_equals') + '</option>'
+  + '<option value="regex">' + t('rules.match_type_regex') + '</option>'
+  + '</select></label>'
+  + '</div>'
+  + '<label>' + t('rules.new_rule_pattern') + ' <input name="match_pattern" id="new-rule-pattern" required placeholder="' + t('rules.new_rule_pattern_placeholder') + '" /></label>'
+  + '<label>' + t('rules.new_rule_set_category') + ' <select name="set_category_id" id="new-rule-cat">'
+  + '<option value="">' + t('rules.no_category') + '</option>'
+  + categories.map(function(c){return '<option value="' + c.id + '">' + (c.icon ? c.icon + ' ' : '') + c.name + '</option>';}).join('')
+  + '</select></label>'
+  + '<label>' + t('rules.new_rule_set_subcategory') + ' <input name="set_subcategory" placeholder="' + t('rules.new_rule_subcategory_placeholder') + '" /></label>'
+  + '<div class="row">'
+  + '<button type="button" id="new-rule-preview" class="link">' + t('actions.preview_matches') + '</button>'
+  + '<button class="primary" type="submit">' + t('actions.create_rule') + '</button>'
+  + '</div>'
+  + '<div id="new-rule-preview-result" class="preview-result"></div>'
+  + '</form>'
+  + '</details>' }}
+
+<form method="post" action="/rules/reapply" class="reapply">
+  <input type="hidden" name="_csrf" value="{{csrf}}" />
+  <button type="submit" onclick="return confirm(window.__i18n.t('rules.confirm_reapply'))">{{t('actions.reapply_active')}}</button>
+  <span class="muted small">{{! t('rules.reapply_help') }}</span>
+</form>
+
+<details class="card danger-card">
+  <summary><strong>{{t('rules.uncategorize_summary')}}</strong></summary>
+  <p class="muted small">
+    {{t('rules.uncategorize_help')}}
+  </p>
+  <form method="post" action="/rules/uncategorize" class="rule-form" id="uncat-form">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <fieldset class="scope-fs">
+      <legend class="muted small">{{t('rules.uncategorize_scope')}}</legend>
+      <label class="cb">
+        <input type="radio" name="scope" value="all" checked />
+        {{t('rules.uncategorize_scope_all')}}
+      </label>
+      <label class="cb">
+        <input type="radio" name="scope" value="category" />
+        {{t('rules.uncategorize_scope_category')}}
+        <select name="category_id" id="uncat-cat" disabled>
+          <option value="">{{t('rules.uncategorize_pick_category')}}</option>
+          {{! categories.map(c => `<option value="${c.id}">${c.icon ? c.icon + ' ' : ''}${c.name}</option>`).join('') }}
+        </select>
+      </label>
+    </fieldset>
+    <button class="link danger" type="submit"
+            onclick="return confirmUncategorize(document.querySelector('input[name=scope]:checked').value, document.getElementById('uncat-cat'));">
+      {{t('rules.uncategorize_summary')}}
+    </button>
+    <span class="muted small" id="uncat-count" style="margin-left:.5em"></span>
+  </form>
+</details>
+
+<script>
+  // i18n strings used by the uncategorize form. Cached at script
+  // load to avoid a t() lookup on every click. The live count is
+  // pulled from the /transactions page (its count line is in the
+  // same locale as this page) and parsed with a regex that works
+  // for both English ("N transactions") and Spanish ("N transacci").
+  var i18nRulesUncat = {
+    counting:         window.__i18n.t('rules.uncategorize_counting'),
+    would_be:         function(n) { return window.__i18n.t('rules.uncategorize_would_be', { n: n }); },
+    confirm_all:      window.__i18n.t('rules.confirm_uncategorize_all'),
+    confirm_pick:     window.__i18n.t('rules.confirm_uncategorize_pick_first'),
+    confirm_in_cat:   function(cat) { return window.__i18n.t('rules.confirm_uncategorize_in_cat', { cat: cat }); },
+  };
+
+(function () {
+  var radios = document.querySelectorAll('input[name=scope]');
+  var catSel = document.getElementById('uncat-cat');
+  var countEl = document.getElementById('uncat-count');
+  if (!radios.length || !catSel || !countEl) return;
+
+  function extractCount(html) {
+    var m = html.match(/(\d+)\s+(?:transaction|transacci)/);
+    return m ? m[1] : '';
+  }
+
+  function updateCount() {
+    var scope = document.querySelector('input[name=scope]:checked').value;
+    if (scope === 'category') {
+      catSel.disabled = false;
+      var catId = catSel.value;
+      if (!catId) { countEl.textContent = ''; return; }
+      countEl.textContent = i18nRulesUncat.counting;
+      fetch('/transactions?cat=' + encodeURIComponent(catId))
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          var n = extractCount(html);
+          countEl.textContent = n ? i18nRulesUncat.would_be(n) : '';
+        })
+        .catch(function () { countEl.textContent = ''; });
+    } else {
+      catSel.disabled = true;
+      fetch('/transactions').then(function (r) { return r.text(); })
+        .then(function (html) {
+          var n = extractCount(html);
+          countEl.textContent = n ? i18nRulesUncat.would_be(n) : '';
+        });
+    }
+  }
+  radios.forEach(function (r) { r.addEventListener('change', updateCount); });
+  catSel.addEventListener('change', updateCount);
+  updateCount();
+})();
+
+function confirmUncategorize(scope, catSel) {
+  if (scope === 'all') {
+    return confirm(i18nRulesUncat.confirm_all);
+  }
+  if (!catSel.value) {
+    alert(i18nRulesUncat.confirm_pick);
+    catSel.focus();
+    return false;
+  }
+  var txt = catSel.options[catSel.selectedIndex].textContent;
+  return confirm(i18nRulesUncat.confirm_in_cat(txt));
+}
+</script>
+
+<table class="t">
+  <thead>
+    <tr><th class="num">{{t('rules.table.pri')}}</th><th>{{t('rules.table.match')}}</th><th>{{t('rules.table.pattern')}}</th><th>{{t('rules.table.category')}}</th><th>{{t('rules.table.on')}}</th><th></th></tr>
+  </thead>
+  <tbody>
+    {{! rules.map(r => `
+    <tr>
+      <td class="num muted">${r.priority}</td>
+      <td class="muted small">${r.match_field} ${r.match_type}</td>
+      <td><code>${r.match_pattern}</code></td>
+      <td>${r.cat_name ? `<span class="cat-dot" style="background:${r.cat_color}"></span> ${r.cat_name}` : `<em class="muted">${t('rules.no_category')}</em>`}</td>
+      <td>${r.enabled ? '✓' : '·'}</td>
+      <td>
+        ${set.is_system ? `<span class="muted small">${t('rules.read_only')}</span>` : `
+        <form method="post" action="/rules/${r.id}/toggle" class="inline">
+          <input type="hidden" name="_csrf" value="${csrf}" />
+          <button class="link" type="submit">${r.enabled ? t('rules.table.disable') : t('rules.table.enable')}</button>
+        </form>
+        <form method="post" action="/rules/${r.id}/delete" class="inline" onsubmit="return confirm(window.__i18n.t('rules.confirm_delete_rule'))">
+          <input type="hidden" name="_csrf" value="${csrf}" />
+          <button class="link danger" type="submit">${t('common.delete').toLowerCase()}</button>
+        </form>
+        `}
+      </td>
+    </tr>
+    `).join('') }}
+  </tbody>
+</table>
+
+{{! rules.length === 0 ? (
+  (filters.q || filters.cat || (filters.enabled && filters.enabled !== 'all'))
+    ? `<p class="muted">${t('rules.no_match_filter')} <a href="/rules?set=${set.id}">${t('common.reset')}</a></p>`
+    : `<p class="muted">${t('rules.no_rules_in_set')}</p>`
+) : '' }}
+
+{{! set.is_system ? '' : `
+<script>
+  // i18n strings used by the preview. Cached at script load.
+  var i18nRules = {
+    looking:           window.__i18n.t('rules.preview_looking'),
+    no_match:          window.__i18n.t('rules.preview_no_match'),
+    pattern_required:  window.__i18n.t('rules.preview_pattern_required'),
+    affect_one:        window.__i18n.t('rules.preview_would_affect_one'),
+    affect_other:      function(n) { return window.__i18n.t('rules.preview_would_affect_other', { n: n }); },
+    showing_first:     function(n, total) { return window.__i18n.t('rules.preview_showing_first', { n: n, total: total }); },
+    th_date:           window.__i18n.t('rules.preview_th_date'),
+    th_description:    window.__i18n.t('rules.preview_th_description'),
+    th_amount:         window.__i18n.t('rules.preview_th_amount'),
+    th_category:       window.__i18n.t('rules.preview_th_category'),
+    uncategorized:     window.__i18n.t('rules.preview_uncategorized'),
+  };
+
+(function() {
+  var btn = document.getElementById('new-rule-preview');
+  if (!btn) return;
+  var out = document.getElementById('new-rule-preview-result');
+  btn.addEventListener('click', function() {
+    var field  = document.getElementById('new-rule-field').value;
+    var type   = document.getElementById('new-rule-type').value;
+    var pattern = document.getElementById('new-rule-pattern').value;
+    if (!pattern) { out.textContent = i18nRules.pattern_required; return; }
+    out.innerHTML = i18nRules.looking;
+    var csrf = document.querySelector('input[name="_csrf"]').value;
+    fetch('/rules/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: '_csrf=' + encodeURIComponent(csrf)
+          + '&match_field=' + encodeURIComponent(field)
+          + '&match_type=' + encodeURIComponent(type)
+          + '&match_pattern=' + encodeURIComponent(pattern)
+    }).then(function(r){return r.json();}).then(function(j){
+      if (j.error) { out.innerHTML = '<p class="err">' + j.error + '</p>'; return; }
+      if (j.total === 0) { out.innerHTML = '<p class="muted small">' + i18nRules.no_match + '</p>'; return; }
+      var rows = j.matches.map(function(t){
+        return '<tr>'
+          + '<td class="muted small">' + t.date + '</td>'
+          + '<td>' + (t.description || '').slice(0, 80) + '</td>'
+          + '<td class="num ' + (t.amount_cents >= 0 ? 'pos' : 'neg') + '">' + formatAction(t.amount_cents) + '</td>'
+          + '<td class="muted small">' + (t.cat_name || '<em>' + i18nRules.uncategorized + '</em>') + '</td>'
+          + '</tr>';
+      }).join('');
+      var more = (j.total > j.matches.length) ? i18nRules.showing_first(j.matches.length, j.total) : '';
+      var header = j.total === 1 ? i18nRules.affect_one : i18nRules.affect_other(j.total);
+      out.innerHTML = '<p class="muted small">' + header + more + ':</p>'
+        + '<table class="t small"><thead><tr><th>' + i18nRules.th_date + '</th><th>' + i18nRules.th_description + '</th><th class="num">' + i18nRules.th_amount + '</th><th>' + i18nRules.th_category + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    });
+  });
+})();
+
+// Client-side mirror of fmtSigned. Kept tiny because the server
+// helper is not directly reachable from this preview script. The
+// sign convention must match: + for positive, - for negative, blank
+// for zero. The \u20AC escape avoids the template engine choking on
+// the € character inside a <script> block.
+function formatAction(cents) {
+  var major = cents / 100;
+  var abs = Math.abs(major);
+  var formatted = abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (major > 0) return '+\u20AC' + formatted;
+  if (major < 0) return '-\u20AC' + formatted;
+  return '\u20AC0.00';
+}
+</script>
+` }}

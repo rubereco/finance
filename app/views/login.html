@@ -1,0 +1,12 @@
+{{! extends '_layout.html' }}
+<div class="auth-card">
+  <h1>{{t('auth.login_title')}}</h1>
+  {{! error ? `<p class="err">${error}</p>` : '' }}
+  <form method="post" action="/login" autocomplete="off">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <label>{{t('auth.username')}} <input name="username" required autofocus /></label>
+    <label>{{t('auth.password')}} <input name="password" type="password" required /></label>
+    <button type="submit" class="primary">{{t('actions.log_in')}}</button>
+  </form>
+  <p class="muted small">{{t('auth.no_account')}} <a href="/register">{{t('auth.create_one')}}</a> &middot; {{t('auth.login_intro')}}</p>
+</div>

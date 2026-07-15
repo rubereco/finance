@@ -1,0 +1,100 @@
+{{! extends '_layout.html' }}
+<h1>{{t('rule_sets.title')}}</h1>
+
+<p class="muted">
+  {{! t('rule_sets.intro') }}
+</p>
+
+<details class="card">
+  <summary><strong>{{t('rule_sets.new_set')}}</strong></summary>
+  <form method="post" action="/rule-sets" class="rule-form">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <label>{{t('rule_sets.new_set_name')}}
+      <input name="name" required placeholder="{{t('rule_sets.new_set_name_placeholder')}}" maxlength="80" />
+    </label>
+    <button class="primary" type="submit">{{t('actions.create_set')}}</button>
+  </form>
+</details>
+
+<details class="card">
+  <summary><strong>{{t('rule_sets.duplicate_existing')}}</strong></summary>
+  <form method="post" action="/rule-sets/duplicate" class="rule-form">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <label>{{t('rule_sets.duplicate_copy_from')}}
+      <select name="source_id" required>
+        {{! sets.map(s => `<option value="${s.id}">${s.is_system ? '★ ' : ''}${s.name} ${s.rule_count === 1 ? t('rule_sets.table.rules_count_one', { n: s.rule_count }) : t('rule_sets.table.rules_count_other', { n: s.rule_count })}</option>`).join('') }}
+      </select>
+    </label>
+    <label>{{t('rule_sets.duplicate_new_name')}}
+      <input name="name" required placeholder="{{t('rule_sets.duplicate_new_name_placeholder')}}" maxlength="80" />
+    </label>
+    <button class="primary" type="submit">{{t('actions.duplicate')}}</button>
+  </form>
+</details>
+
+<table class="t">
+  <thead>
+    <tr>
+      <th>{{t('rule_sets.table.name')}}</th>
+      <th class="num">{{t('rule_sets.table.rules')}}</th>
+      <th>{{t('rule_sets.table.status')}}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{! sets.map(s => {
+       const n = (pullCounts && pullCounts.get(s.id)) || 0;
+       const pullTitle = n === 0 ? t('rule_sets.pull_title_none') : (n === 1 ? t('rule_sets.pull_title_new_one') : t('rule_sets.pull_title_new_other', { n }));
+       const pullBtn = n === 0 ? t('rule_sets.pull_button_none') : (n === 1 ? t('rule_sets.pull_button_new_one') : t('rule_sets.pull_button_new_other', { n }));
+       return `
+    <tr${s.is_active ? ' class="active-row"' : ''}>
+      <td>
+        <a href="/rules?set=${s.id}"><strong>${s.name}</strong></a>
+        ${s.is_system ? `<span class="badge">${t('rule_sets.table.system_badge')}</span>` : ''}
+      </td>
+      <td class="num">${s.rule_count}</td>
+      <td>
+        ${s.is_active ? `<strong class="ok">${t('rules.active_badge')}</strong>` : `<span class="muted">—</span>`}
+      </td>
+      <td class="actions">
+        ${!s.is_active ? `
+          <form method="post" action="/rule-sets/${s.id}/activate" class="inline">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <button class="link" type="submit">${t('actions.activate')}</button>
+          </form>
+        ` : ''}
+        ${!s.is_system ? `
+          <form method="post" action="/rule-sets/${s.id}/pull-system" class="inline" title="${pullTitle}">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <button class="link${n > 0 ? '' : ' muted'}" type="submit"${n === 0 ? ' disabled' : ''}>${pullBtn}</button>
+          </form>
+          <form method="post" action="/rule-sets/${s.id}/refilter" class="inline" onsubmit="return confirm(window.__i18n.t('rule_sets.confirm_refilter'))">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <input type="hidden" name="commit" value="1" />
+            <button class="link" type="submit">${t('actions.refilter')}</button>
+          </form>
+          <form method="post" action="/rule-sets/${s.id}/refilter" class="inline">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <input type="hidden" name="commit" value="0" />
+            <button class="link" type="submit">${t('actions.preview')}</button>
+          </form>
+          <form method="post" action="/rule-sets/${s.id}/delete" class="inline" onsubmit="return confirm(window.__i18n.t('rule_sets.confirm_delete_set', { name: '${s.name.replace(/['\"\\\\]/g, '')}' }))">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <button class="link danger" type="submit">${t('actions.delete_set')}</button>
+          </form>
+        ` : `
+          <form method="post" action="/rule-sets/${s.id}/refilter" class="inline" onsubmit="return confirm(window.__i18n.t('rule_sets.confirm_refilter_system'))">
+            <input type="hidden" name="_csrf" value="${csrf}" />
+            <input type="hidden" name="commit" value="1" />
+            <button class="link" type="submit">${t('actions.refilter')}</button>
+          </form>
+        `}
+      </td>
+    </tr>
+    `; }).join('') }}
+  </tbody>
+</table>
+
+<p class="muted small">
+  {{! t('rule_sets.help') }}
+</p>

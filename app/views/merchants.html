@@ -1,0 +1,60 @@
+{{! extends '_layout.html' }}
+<h1>{{t('merchants.title')}}</h1>
+
+<p class="muted">{{t('merchants.intro')}}</p>
+
+<details class="muted small admin-tool" style="margin: 0.5rem 0 1rem;">
+  <summary>{{t('merchants.reclean.title')}}</summary>
+  <p class="muted small" style="margin: 0.5rem 0;">{{t('merchants.reclean.help')}}</p>
+  <form method="post" action="/merchants/reclean" class="inline"
+        onsubmit="return confirm('{{t('merchants.reclean.confirm')}}')">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <button type="submit" class="btn-secondary">{{t('merchants.reclean.button')}}</button>
+  </form>
+</details>
+
+<form method="get" action="/merchants" class="filters" role="search" aria-label="{{t('merchants.title')}}">
+  <input type="search" name="q" value="{{q || ''}}" placeholder="{{t('merchants.search_placeholder')}}" aria-label="{{t('merchants.search_placeholder')}}" />
+  <select name="cat" aria-label="{{t('merchants.table.category')}}">
+    <option value="">{{t('transactions.all_categories')}}</option>
+    {{! categories.map(c => `<option value="${c.id}" ${c.id == cat ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('') }}
+  </select>
+  <button type="submit">{{t('common.filter')}}</button>
+  <a class="muted" href="/merchants">{{t('common.reset')}}</a>
+</form>
+
+<p class="muted small">{{! t(total === 1 ? 'merchants.count_one' : 'merchants.count_other', { n: total }) }}{{! (q || cat) ? t('merchants.count_matching') : '' }}.</p>
+
+<table class="t">
+  <thead>
+    <tr><th scope="col">{{t('merchants.table.merchant')}}</th><th scope="col">{{t('merchants.table.txns')}}</th><th scope="col">{{t('merchants.table.amount')}}</th><th scope="col">{{t('merchants.table.category')}}</th><th scope="col">{{t('merchants.table.subcategory')}}</th><th scope="col"></th></tr>
+  </thead>
+  <tbody>
+    {{! rows.map(m => `
+    <tr>
+      <td><code>${m.name}</code></td>
+      <td class="muted num">${m.txn_count}</td>
+      <td class="num ${m.total_cents >= 0 ? 'pos' : 'neg'}">${fmtSigned(m.total_cents)}</td>
+      <td>
+        <form method="post" action="/merchants/${m.id}" class="inline">
+          <input type="hidden" name="_csrf" value="${csrf}" />
+          <select name="category_id" onchange="this.form.submit()" aria-label="${t('merchants.table.cat_for', { name: m.name })}">
+            <option value="">${t('merchants.table.uncategorized')}</option>
+            ${categories.map(c => `<option value="${c.id}" ${c.id == m.category_id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
+          </select>
+        </form>
+      </td>
+      <td>${m.subcategory || `<em class="muted">—</em>`}</td>
+      <td><a class="muted small" href="/transactions?q=${encodeURIComponent(m.name)}">${t('merchants.table.view_txns')}</a></td>
+    </tr>
+    `).join('') }}
+  </tbody>
+  <tfoot aria-live="polite">
+    <tr class="totals">
+      <td><strong>{{t('merchants.table.total')}}</strong></td>
+      <td class="muted num"><strong>{{totals.txn_count}}</strong></td>
+      <td class="num ${totals.total_cents >= 0 ? 'pos' : 'neg'}"><strong>{{fmtSigned(totals.total_cents)}}</strong></td>
+      <td colspan="3" class="muted small">{{t('merchants.table.total_scope', { n: rows.length })}}</td>
+    </tr>
+  </tfoot>
+</table>

@@ -1,0 +1,109 @@
+{{! extends '_layout.html' }}
+<h1>{{t('ingestion.title')}}</h1>
+
+<p class="muted">
+  {{t('ingestion.intro')}}
+</p>
+
+<details class="card" open>
+  <summary><strong>{{t('ingestion.manual_entry')}}</strong></summary>
+  <p class="muted small">
+    {{t('ingestion.manual_help')}}
+  </p>
+  <form method="post" action="/ingestion/manual" class="rule-form" id="manual-form">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+
+    <div class="row">
+      <label>{{t('ingestion.form.date')}}
+        <input name="occurred_at" type="date" required value="{{(form && form.occurred_at) || today}}" />
+      </label>
+      <label>{{t('ingestion.form.amount')}}
+        <input name="amount" type="number" step="0.01" required placeholder="{{t('ingestion.form.amount_placeholder')}}" value="{{(form && form.amount) || ''}}" />
+      </label>
+      <label>{{t('ingestion.form.currency')}}
+        <input name="currency" value="{{(form && form.currency) || 'EUR'}}" maxlength="3" style="width:5em" />
+      </label>
+    </div>
+
+    <label>{{t('ingestion.form.description')}}
+      <input name="description" required placeholder="{{t('ingestion.form.description_placeholder')}}" maxlength="500" value="{{(form && form.description) || ''}}" />
+    </label>
+
+    <div class="row">
+      <label>{{t('ingestion.form.source')}}
+        <select name="source">
+          <option value="">{{t('ingestion.form.source_auto')}}</option>
+          {{! sources.map(s => `<option value="${s.name}"${(form && form.source === s.name) ? ' selected' : ''}>${s.name}</option>`).join('') }}
+        </select>
+      </label>
+      <label>{{t('ingestion.form.category')}}
+        <select name="category_id">
+          <option value="">{{t('ingestion.form.category_let_rules')}}</option>
+          {{! categories.map(c => `<option value="${c.id}"${(form && form.category_id == c.id) ? ' selected' : ''}>${c.icon ? c.icon + ' ' : ''}${c.name}</option>`).join('') }}
+        </select>
+      </label>
+    </div>
+
+    <div class="row">
+      <label>{{t('ingestion.form.subcategory')}}
+        <input name="subcategory" maxlength="100" value="{{(form && form.subcategory) || ''}}" />
+      </label>
+      <label>{{t('ingestion.form.account')}}
+        <input name="account" maxlength="100" placeholder="{{t('ingestion.form.account_placeholder')}}" value="{{(form && form.account) || ''}}" />
+      </label>
+      <label>{{t('ingestion.form.kind')}}
+        <input name="kind" maxlength="50" placeholder="{{t('ingestion.form.kind_placeholder')}}" value="{{(form && form.kind) || ''}}" />
+      </label>
+    </div>
+
+    <label>{{t('ingestion.form.note')}}
+      <input name="note" maxlength="1000" value="{{(form && form.note) || ''}}" />
+    </label>
+
+    <div class="row">
+      <button class="primary" type="submit">{{t('actions.add_transaction')}}</button>
+      <a class="muted" href="/ingestion">{{t('common.reset')}}</a>
+    </div>
+  </form>
+</details>
+
+<details class="card">
+  <summary><strong>{{t('ingestion.upload_csv')}}</strong></summary>
+  <form method="post" action="/import" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="_csrf" value="{{csrf}}" />
+    <label>{{t('ingestion.upload_source')}}
+      <select name="source">
+        <option value="">{{t('ingestion.upload_source_auto')}}</option>
+        <option value="Trade Republic">Trade Republic</option>
+        <option value="Imagin">Imagin</option>
+        <option value="Imagin Cards">Imagin Cards</option>
+      </select>
+      <small class="muted">{{t('ingestion.upload_source_imagin_cards_help')}}</small>
+    </label>
+    <label>{{t('ingestion.upload_file')}}
+      <input name="file" type="file" accept=".csv,text/csv" required />
+    </label>
+    <label class="cb">
+      <input type="checkbox" name="dry_run" value="1" /> {{t('ingestion.upload_dry_run')}}
+    </label>
+    <button class="primary" type="submit">{{t('actions.upload_import')}}</button>
+  </form>
+</details>
+
+<section class="card">
+  <h2>{{t('ingestion.last_imports')}}</h2>
+  <table class="t">
+    <thead><tr><th>{{t('ingestion.last_imports_table.when')}}</th><th>{{t('ingestion.last_imports_table.source')}}</th><th class="num">{{t('ingestion.last_imports_table.imported')}}</th><th class="num">{{t('ingestion.last_imports_table.skipped')}}</th><th class="num">{{t('ingestion.last_imports_table.uncategorized')}}</th></tr></thead>
+    <tbody>
+      {{! lastImports.map(i => `
+      <tr>
+        <td class="muted small">${i.at}</td>
+        <td>${i.source}</td>
+        <td class="num">${i.inserted}</td>
+        <td class="num">${i.skipped}</td>
+        <td class="num ${i.uncategorized > 0 ? 'warn' : ''}">${i.uncategorized}</td>
+      </tr>
+      `).join('') }}
+    </tbody>
+  </table>
+</section>
