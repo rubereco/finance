@@ -9,3 +9,14 @@ data/
 scripts/.archive/
 scripts/_archive/
 .preview/.archive/
+
+# === new-project-repo.sh extras (auto-appended) ===
+# Archived / recovered content (kept locally, never pushed)
+.archive/
+scripts/.archive/
+scripts/_archive/
+.preview/.archive/
+
+# Misc backups
+*.bak
+*.bak-*
